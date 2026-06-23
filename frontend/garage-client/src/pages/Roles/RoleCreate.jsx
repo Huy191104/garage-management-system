@@ -1,0 +1,123 @@
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import roleService from "../../services/roleService";
+import FormInput from "../../components/common/FormInput";
+import { useToast } from "../../components/common/Toast";
+
+function RoleCreate() {
+  const navigate = useNavigate();
+  const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
+  const { showToast } = useToast();
+
+  const [form, setForm] = useState({
+    name: "",
+  });
+
+  const handleChange = (e) => {
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value,
+    });
+    if (errors[e.target.name]) {
+      setErrors((prev) => ({ ...prev, [e.target.name]: "" }));
+    }
+  };
+
+  const validate = () => {
+    const tempErrors = {};
+    if (!form.name.trim()) tempErrors.name = "Tên vai trò là bắt buộc";
+
+    setErrors(tempErrors);
+    return Object.keys(tempErrors).length === 0;
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
+
+    setSubmitting(true);
+    try {
+      await roleService.create(form);
+      showToast("Thành công", "Tạo vai trò thành công.", "success");
+      navigate("/roles");
+    } catch (err) {
+      showToast("Lỗi", err.response?.data?.message || "Không thể lưu vai trò.", "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="breadcrumb">
+        <Link className="breadcrumb-link" to="/roles">Vai trò</Link>
+        <span className="breadcrumb-sep">
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </span>
+        <span className="breadcrumb-current">Vai trò mới</span>
+      </div>
+
+      <form onSubmit={submit}>
+        <div className="form-card">
+          <div className="form-card-header">
+            <div className="form-card-header-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+            </div>
+            <div>
+              <div className="form-card-title">Tạo vai trò bảo mật</div>
+              <div className="form-card-subtitle">Định nghĩa một phạm vi phân quyền mới cho tài khoản người dùng</div>
+            </div>
+          </div>
+
+          <div className="form-card-body">
+            <div className="form-grid-2" style={{ gap: "20px" }}>
+              <div style={{ gridColumn: "1 / -1" }}>
+                <FormInput
+                  label="Tên vai trò"
+                  name="name"
+                  value={form.name}
+                  onChange={handleChange}
+                  error={errors.name}
+                  required
+                  placeholder="Ví dụ: ADMIN, MANAGER, STAFF, TECHNICIAN"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="form-card-footer">
+            <button type="button" className="btn-secondary" onClick={() => navigate("/roles")} disabled={submitting}>
+              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" strokeWidth="2" fill="none">
+                <line x1="19" y1="12" x2="5" y2="12"/>
+                <polyline points="12 19 5 12 12 5"/>
+              </svg>
+              Hủy
+            </button>
+            <button type="submit" className="btn-primary" disabled={submitting}>
+              {submitting ? (
+                <>
+                  <div style={{ width: 14, height: 14, border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "#fff", borderRadius: "50%", animation: "spin 0.7s linear infinite" }} />
+                  Đang lưu...
+                </>
+              ) : (
+                <>
+                  <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" strokeWidth="2.5" fill="none">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                  Lưu vai trò
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+export default RoleCreate;

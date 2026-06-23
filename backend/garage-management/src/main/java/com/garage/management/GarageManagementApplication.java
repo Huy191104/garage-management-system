@@ -7,7 +7,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class GarageManagementApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(GarageManagementApplication.class, args);
+		SpringApplication.run(
+				GarageManagementApplication.class,
+				args);
 	}
-
 }
