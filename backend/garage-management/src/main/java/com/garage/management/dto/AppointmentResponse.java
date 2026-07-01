@@ -13,6 +13,8 @@ public class AppointmentResponse {
 
     private String licensePlate;
 
+    private Long vehicleId;
+
     private String customerName;
 
     private String phone;

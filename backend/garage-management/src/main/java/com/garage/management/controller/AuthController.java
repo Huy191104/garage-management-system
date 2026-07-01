@@ -27,7 +27,7 @@ public class AuthController {
 
                 .success(true)
 
-                .message("Register successful")
+                .message("Đăng ký thành công")
 
                 .data(
                         userService.register(request)
@@ -37,7 +37,16 @@ public class AuthController {
 
     }
 
+    @PostMapping("/register-customer")
+    public ApiResponse<String> registerCustomer(
+            @Valid @RequestBody RegisterCustomerRequest request) {
 
+        return ApiResponse.<String>builder()
+                .success(true)
+                .message("Đăng ký tài khoản khách hàng thành công")
+                .data(userService.registerCustomer(request))
+                .build();
+    }
 
 
     @PostMapping("/login")
@@ -54,7 +63,7 @@ public class AuthController {
 
                 .success(true)
 
-                .message("Login successful")
+                .message("Đăng nhập thành công")
 
                 .data(response)
 

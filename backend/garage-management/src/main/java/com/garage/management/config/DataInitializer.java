@@ -18,6 +18,7 @@ public class DataInitializer implements CommandLineRunner {
         createRole("MANAGER");
         createRole("STAFF");
         createRole("TECHNICIAN");
+        createRole("CUSTOMER");
     }
 
     private void createRole(String roleName) {

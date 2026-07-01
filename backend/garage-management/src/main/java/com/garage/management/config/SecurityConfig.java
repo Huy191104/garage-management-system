@@ -3,6 +3,7 @@ package com.garage.management.config;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -14,6 +15,8 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -34,6 +37,10 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider())
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint(authenticationEntryPoint())
+                        .accessDeniedHandler(accessDeniedHandler())
+                )
                 .authorizeHttpRequests(auth -> auth
                         // Swagger & Open API
                         .requestMatchers(
@@ -45,10 +52,28 @@ public class SecurityConfig {
                         // Auth endpoints
                         .requestMatchers("/api/auth/**").permitAll()
 
-                        // ADMIN Role
+                        // GET Users is allowed for all roles (to select technician in Repair Orders)
+                        .requestMatchers(HttpMethod.GET, "/api/users/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN")
+                        
+                        // Other User/Role operations are ADMIN only
                         .requestMatchers("/api/users/**", "/api/roles/**").hasRole("ADMIN")
 
-                        // MANAGER & STAFF & ADMIN Roles (vehicles, customers, brands, invoices, service mapping)
+                        // ADMIN & MANAGER Roles
+                        .requestMatchers(
+                                "/api/dashboard/**"
+                        ).hasAnyRole("ADMIN", "MANAGER")
+
+                        // GET Services, Categories, Brands, and Vehicles are allowed for all roles (for Repair Order forms/dropdowns)
+                        .requestMatchers(HttpMethod.GET, "/api/services/**", "/api/service-categories/**", "/api/vehicle-brands/**", "/api/vehicles/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN", "CUSTOMER")
+
+                        // CUSTOMER can modify their own vehicles and appointments
+                        .requestMatchers(HttpMethod.POST, "/api/vehicles/**", "/api/appointments/**").hasRole("CUSTOMER")
+                        .requestMatchers(HttpMethod.PUT, "/api/vehicles/**", "/api/appointments/**").hasRole("CUSTOMER")
+
+                        // CUSTOMER can view invoices
+                        .requestMatchers(HttpMethod.GET, "/api/invoices/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "CUSTOMER")
+
+                        // ADMIN & MANAGER & STAFF Roles (modifying operations or other resources)
                         .requestMatchers(
                                 "/api/customers/**",
                                 "/api/vehicles/**",
@@ -56,23 +81,47 @@ public class SecurityConfig {
                                 "/api/services/**",
                                 "/api/service-categories/**",
                                 "/api/invoices/**",
-                                "/api/appointments/**",
-                                "/api/dashboard/**"
+                                "/api/appointments/**"
                         ).hasAnyRole("ADMIN", "MANAGER", "STAFF")
 
-                        // TECHNICIAN & STAFF & MANAGER & ADMIN Roles (repair orders, parts)
+                        // GET Parts is allowed for all roles (so STAFF can load Repair Order details calling parts)
+                        .requestMatchers(HttpMethod.GET, "/api/parts/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN", "CUSTOMER")
+
+                        // ADMIN & MANAGER & TECHNICIAN Roles (parts write/edit)
                         .requestMatchers(
-                                "/api/parts/**",
+                                "/api/parts/**"
+                        ).hasAnyRole("ADMIN", "MANAGER", "TECHNICIAN")
+
+                        // ADMIN & MANAGER & STAFF & TECHNICIAN Roles (Repair Orders and related sub-resources)
+                        .requestMatchers(
                                 "/api/repair-orders/**",
                                 "/api/repair-order-services/**",
                                 "/api/repair-order-parts/**"
-                        ).hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN")
+                        ).hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN", "CUSTOMER")
 
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    @Bean
+    public AccessDeniedHandler accessDeniedHandler() {
+        return (request, response, accessDeniedException) -> {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"status\": 403, \"message\": \"Access denied\"}");
+        };
+    }
+
+    @Bean
+    public org.springframework.security.web.AuthenticationEntryPoint authenticationEntryPoint() {
+        return (request, response, authException) -> {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"status\": 401, \"message\": \"Unauthorized\"}");
+        };
     }
 
     @Bean

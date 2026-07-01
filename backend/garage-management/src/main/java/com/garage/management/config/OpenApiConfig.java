@@ -43,7 +43,6 @@ public class OpenApiConfig {
 
 
                 .components(
-
                         new Components()
 
                                 .addSecuritySchemes(

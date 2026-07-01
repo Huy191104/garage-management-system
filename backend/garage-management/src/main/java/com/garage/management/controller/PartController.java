@@ -137,4 +137,79 @@ public class PartController {
                 .build();
     }
 
+    // UPLOAD IMAGE
+    @PostMapping("/upload")
+    public ApiResponse<String> uploadImage(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        try {
+            if (file.isEmpty()) {
+                throw new IllegalArgumentException("File is empty");
+            }
+            
+            String filename = file.getOriginalFilename();
+            if (filename == null || filename.contains("..")) {
+                throw new IllegalArgumentException("Invalid file name");
+            }
+
+            // Find destination directory dynamically by searching up the directory tree
+            java.io.File destDir = null;
+            java.io.File currentDir = new java.io.File(".").getAbsoluteFile();
+            while (currentDir != null) {
+                java.io.File checkFrontend = new java.io.File(currentDir, "frontend/garage-client/public/assets/images");
+                if (checkFrontend.exists() || new java.io.File(currentDir, "frontend").exists()) {
+                    destDir = checkFrontend;
+                    break;
+                }
+                currentDir = currentDir.getParentFile();
+            }
+
+            if (destDir == null) {
+                destDir = new java.io.File("../../frontend/garage-client/public/assets/images");
+            }
+            if (!destDir.exists()) {
+                destDir = new java.io.File("../frontend/garage-client/public/assets/images");
+            }
+            if (!destDir.exists()) {
+                destDir = new java.io.File("src/main/resources/static/assets/images");
+            }
+            if (!destDir.exists()) {
+                destDir.mkdirs();
+            }
+
+            java.io.File destFile = new java.io.File(destDir, filename).getAbsoluteFile();
+            
+            // Use InputStream and Files.copy to avoid file-transfer container issues
+            try (java.io.InputStream in = file.getInputStream()) {
+                java.nio.file.Files.copy(in, destFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+
+            // Optional backup copy to backend static resources to keep them in sync
+            try {
+                java.io.File backendStatic = new java.io.File("src/main/resources/static/assets/images");
+                if (backendStatic.exists() || backendStatic.mkdirs()) {
+                    java.io.File backupFile = new java.io.File(backendStatic, filename).getAbsoluteFile();
+                    if (!backupFile.getCanonicalPath().equals(destFile.getCanonicalPath())) {
+                        try (java.io.InputStream in = file.getInputStream()) {
+                            java.nio.file.Files.copy(in, backupFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                // Ignore backup directory write failure
+            }
+
+            String relativePath = "assets/images/" + filename;
+            return ApiResponse.<String>builder()
+                    .success(true)
+                    .message("Upload image successfully")
+                    .data(relativePath)
+                    .build();
+        } catch (Exception e) {
+            return ApiResponse.<String>builder()
+                    .success(false)
+                    .message("Failed to upload image: " + e.getMessage())
+                    .build();
+        }
+    }
+
 }

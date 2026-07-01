@@ -1,11 +1,12 @@
 import AppRouter from "./router/AppRouter";
-
+import { ToastProvider } from "./shared/components/common/Toast";
 
 function App(){
-
-    return <AppRouter/>
-
+    return (
+        <ToastProvider>
+            <AppRouter/>
+        </ToastProvider>
+    );
 }
-
 
 export default App;

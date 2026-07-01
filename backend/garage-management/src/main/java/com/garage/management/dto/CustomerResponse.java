@@ -12,4 +12,6 @@ public class CustomerResponse {
     private String phone;
     private String email;
     private String address;
+    private String username;
+    private Boolean hasAccount;
 }

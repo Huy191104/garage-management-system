@@ -1,10 +1,13 @@
 package com.garage.management.service;
 
 import com.garage.management.dto.RegisterRequest;
+import com.garage.management.dto.RegisterCustomerRequest;
+import com.garage.management.entity.Customer;
 import com.garage.management.entity.Role;
 import com.garage.management.entity.User;
 import com.garage.management.repository.RoleRepository;
 import com.garage.management.repository.UserRepository;
+import com.garage.management.repository.CustomerRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -24,6 +27,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final CustomerRepository customerRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
@@ -78,17 +82,58 @@ public class UserService {
         );
 
         User user = userRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new RuntimeException("Tên đăng nhập hoặc mật khẩu không đúng"));
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getUsername());
         String token = jwtService.generateToken(userDetails);
 
+        Long customerId = null;
+        if (user.getCustomer() != null) {
+            customerId = user.getCustomer().getId();
+        }
+
         return LoginResponse.builder()
-                .message("Login successful")
+                .message("Đăng nhập thành công")
                 .token(token)
                 .username(user.getUsername())
+                .fullName(user.getFullName())
                 .role(user.getRole().getName())
+                .customerId(customerId)
                 .build();
+    }
+
+    public String registerCustomer(RegisterCustomerRequest request) {
+        if (userRepository.existsByUsername(request.getUsername())) {
+            throw new RuntimeException("Tên đăng nhập đã tồn tại");
+        }
+
+        if (request.getEmail() != null && !request.getEmail().trim().isEmpty() && userRepository.existsByEmail(request.getEmail())) {
+            throw new RuntimeException("Email đã tồn tại");
+        }
+
+        Role role = roleRepository
+                .findByName("CUSTOMER")
+                .orElseThrow(() -> new RuntimeException("Vai trò CUSTOMER không tồn tại"));
+
+        User user = User.builder()
+                .fullName(request.getFullName())
+                .username(request.getUsername())
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .role(role)
+                .build();
+
+        Customer customer = Customer.builder()
+                .fullName(request.getFullName())
+                .phone(request.getPhone())
+                .email(request.getEmail())
+                .user(user)
+                .build();
+
+        user.setCustomer(customer);
+        customerRepository.save(customer);
+
+        return "Đăng ký thành công";
     }
 
     public List<UserResponse> getAll(String keyword, Integer page, Integer size) {

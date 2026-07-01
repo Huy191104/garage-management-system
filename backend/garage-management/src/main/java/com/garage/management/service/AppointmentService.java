@@ -99,6 +99,7 @@ public class AppointmentService {
         return AppointmentResponse.builder()
                 .id(appointment.getId())
                 .licensePlate(appointment.getVehicle().getLicensePlate())
+                .vehicleId(appointment.getVehicle().getId())
                 .customerName(appointment.getCustomerName())
                 .phone(appointment.getPhone())
                 .appointmentDate(appointment.getAppointmentDate())

@@ -14,4 +14,6 @@ public class CustomerRequest {
 
     private String email;
     private String address;
+    private String username;
+    private String password;
 }
