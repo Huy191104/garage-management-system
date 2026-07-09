@@ -3,10 +3,8 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import repairOrderService from "../../../shared/services/repairOrderService";
 import repairOrderServiceDetailService from "../../../shared/services/repairOrderServiceDetailService";
 import repairOrderPartService from "../../../shared/services/repairOrderPartService";
-import repairService from "../../../shared/services/repairServiceService";
-import partService from "../../../shared/services/partService";
+import vehicleService from "../../../shared/services/vehicleService";
 import { useToast } from "../../../shared/components/common/Toast";
-import ConfirmModal from "../../../shared/components/common/ConfirmModal";
 
 function formatCurrency(value) {
   return Number(value || 0).toLocaleString("vi-VN") + " ₫";
@@ -15,23 +13,12 @@ function formatCurrency(value) {
 function RepairOrderDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const user = JSON.parse(localStorage.getItem("user") || "null");
-  const userRole = user ? user.role : "";
   const [order, setOrder] = useState(null);
   const [services, setServices] = useState([]);
   const [parts, setParts] = useState([]);
-  const [allServices, setAllServices] = useState([]);
-  const [allParts, setAllParts] = useState([]);
+  const [customerName, setCustomerName] = useState("");
   const [loading, setLoading] = useState(true);
-  const [addingService, setAddingService] = useState(false);
-  const [addingPart, setAddingPart] = useState(false);
-  
-  // Modals for deletes
-  const [deleteModal, setDeleteModal] = useState({ isOpen: false, type: "", id: null });
   const { showToast } = useToast();
-
-  const [serviceForm, setServiceForm] = useState({ serviceId: "" });
-  const [partForm, setPartForm] = useState({ partId: "", quantity: 1 });
 
   useEffect(() => {
     loadData();
@@ -39,108 +26,29 @@ function RepairOrderDetail() {
 
   const loadData = async () => {
     try {
-      const [orderRes, serviceRes, partRes, servicesList, partsList] = await Promise.all([
+      const [orderRes, serviceRes, partRes] = await Promise.all([
         repairOrderService.getById(id),
         repairOrderServiceDetailService.getAll(),
         repairOrderPartService.getAll(),
-        repairService.getAll(),
-        partService.getAll(),
       ]);
 
-      setOrder(orderRes.data.data);
+      const orderData = orderRes.data.data;
+      setOrder(orderData);
       setServices((serviceRes.data.data || []).filter((item) => item.repairOrderId == id));
       setParts((partRes.data.data || []).filter((item) => item.repairOrderId == id));
-      setAllServices(servicesList.data.data || []);
-      setAllParts(partsList.data.data || []);
+
+      if (orderData && orderData.vehicleId) {
+        try {
+          const vehRes = await vehicleService.getById(orderData.vehicleId);
+          setCustomerName(vehRes.data.data?.customerName || "—");
+        } catch (vehErr) {
+          console.error("Không thể tải thông tin chủ xe", vehErr);
+        }
+      }
     } catch (err) {
       showToast("Lỗi", "Không thể tải chi tiết danh sách liên kết phiếu sửa chữa.", "error");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const addService = async (e) => {
-    e.preventDefault();
-    if (!serviceForm.serviceId) {
-      showToast("Cảnh báo", "Vui lòng chọn dịch vụ trước.", "warning");
-      return;
-    }
-
-    setAddingService(true);
-    try {
-      await repairOrderServiceDetailService.create({
-        repairOrderId: Number(id),
-        serviceId: Number(serviceForm.serviceId),
-        quantity: 1,
-      });
-      showToast("Thành công", "Đã gán dịch vụ sửa chữa vào phiếu.", "success");
-      setServiceForm({ serviceId: "" });
-      loadData();
-    } catch (err) {
-      showToast("Lỗi", "Không thể gán dịch vụ.", "error");
-    } finally {
-      setAddingService(false);
-    }
-  };
-
-  const addPart = async (e) => {
-    e.preventDefault();
-    if (!partForm.partId) {
-      showToast("Cảnh báo", "Vui lòng chọn phụ tùng.", "warning");
-      return;
-    }
-    if (Number(partForm.quantity) <= 0) {
-      showToast("Cảnh báo", "Số lượng phải ít nhất là 1.", "warning");
-      return;
-    }
-
-    // Check inventory stock client-side
-    const selectedPart = allParts.find((p) => p.id == partForm.partId);
-    if (selectedPart && Number(selectedPart.quantity) < Number(partForm.quantity)) {
-      showToast("Cảnh báo", `Không đủ hàng tồn kho. Chỉ còn ${selectedPart.quantity} sản phẩm.`, "warning");
-      return;
-    }
-
-    setAddingPart(true);
-    try {
-      await repairOrderPartService.create({
-        repairOrderId: Number(id),
-        partId: Number(partForm.partId),
-        quantity: Number(partForm.quantity),
-      });
-      showToast("Thành công", "Đã thêm phụ tùng vào phiếu sửa chữa.", "success");
-      setPartForm({ partId: "", quantity: 1 });
-      loadData();
-    } catch (err) {
-      showToast("Lỗi", "Không thể gán phụ tùng vào phiếu.", "error");
-    } finally {
-      setAddingPart(false);
-    }
-  };
-
-  const openDeleteModal = (type, detailId) => {
-    setDeleteModal({ isOpen: true, type, id: detailId });
-  };
-
-  const closeDeleteModal = () => {
-    setDeleteModal({ isOpen: false, type: "", id: null });
-  };
-
-  const handleDeleteConfirm = async () => {
-    if (!deleteModal.id) return;
-    try {
-      if (deleteModal.type === "service") {
-        await repairOrderServiceDetailService.remove(deleteModal.id);
-        showToast("Thành công", "Đã xóa dịch vụ khỏi phiếu.", "success");
-      } else {
-        await repairOrderPartService.remove(deleteModal.id);
-        showToast("Thành công", "Đã trả lại phụ tùng gán vào kho.", "success");
-      }
-      loadData();
-    } catch (err) {
-      showToast("Lỗi", "Không thể xóa mục liên kết này.", "error");
-    } finally {
-      closeDeleteModal();
     }
   };
 
@@ -200,7 +108,7 @@ function RepairOrderDetail() {
           </svg>
         </div>
         <div className="detail-hero-info">
-          <div className="detail-hero-name">Phiếu sửa chữa #${order.id}</div>
+          <div className="detail-hero-name">Phiếu sửa chữa #{order.id}</div>
           <div className="detail-hero-sub">Biển số xe: <strong style={{ color: "var(--text-main)" }}>{order.licensePlate}</strong></div>
         </div>
         <div style={{ display: "flex", gap: "10px", flexShrink: 0 }}>
@@ -238,6 +146,10 @@ function RepairOrderDetail() {
             <div className="detail-value highlight">{order.licensePlate}</div>
           </div>
           <div className="detail-item">
+            <div className="detail-label">Chủ xe / Khách hàng</div>
+            <div className="detail-value highlight">{customerName || "—"}</div>
+          </div>
+          <div className="detail-item">
             <div className="detail-label">Kỹ thuật viên phụ trách</div>
             <div className="detail-value" style={{ fontWeight: 600 }}>{order.staffName || "Chưa gán"}</div>
           </div>
@@ -250,14 +162,16 @@ function RepairOrderDetail() {
             </div>
           </div>
           <div className="detail-item">
-            <div className="detail-label">Tổng chi phí phát sinh</div>
-            <div className="detail-value" style={{ fontWeight: 700, color: "var(--success)" }}>{formatCurrency(grandTotal)}</div>
+            <div className="detail-label">Ngày lập phiếu</div>
+            <div className="detail-value">{order.createdDate ? new Date(order.createdDate).toLocaleString("vi-VN") : "—"}</div>
+          </div>
+          <div className="detail-item">
+            <div className="detail-label">Ngày hẹn trả</div>
+            <div className="detail-value">{order.expectedDate ? new Date(order.expectedDate).toLocaleString("vi-VN") : "—"}</div>
           </div>
           <div className="detail-item" style={{ gridColumn: "span 2" }}>
-            <div className="detail-label">Triệu chứng / Ghi chú</div>
-            <div className="detail-value" style={{ fontStyle: order.note ? "normal" : "italic", color: order.note ? "inherit" : "var(--text-muted)" }}>
-              {order.note || "Không có ghi chú kỹ thuật nào"}
-            </div>
+            <div className="detail-label">Tổng chi phí phát sinh</div>
+            <div className="detail-value" style={{ fontWeight: 700, fontSize: "16px", color: "var(--success)" }}>{formatCurrency(grandTotal)}</div>
           </div>
         </div>
       </div>
@@ -277,32 +191,12 @@ function RepairOrderDetail() {
             <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-main)" }}>Tổng: {formatCurrency(servicesTotal)}</span>
           </div>
 
-          <form onSubmit={addService} style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
-            <select
-              className="form-control"
-              value={serviceForm.serviceId}
-              onChange={(e) => setServiceForm({ serviceId: e.target.value })}
-              style={{ flex: 1, height: "42px", padding: "0 12px", border: "1.5px solid var(--border)", borderRadius: "var(--radius-md)", outline: "none", backgroundColor: "#fff" }}
-            >
-              <option value="">Chọn dịch vụ để gán...</option>
-              {allServices.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.serviceName} ({formatCurrency(item.price)})
-                </option>
-              ))}
-            </select>
-            <button type="submit" className="btn-primary" disabled={addingService} style={{ whiteSpace: "nowrap", height: "42px", padding: "0 16px" }}>
-              {addingService ? "Đang thêm..." : "+ Thêm"}
-            </button>
-          </form>
-
           <div className="table-wrap" style={{ marginTop: 0 }}>
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Tên dịch vụ</th>
                   <th style={{ textAlign: "right" }}>Đơn giá</th>
-                  <th style={{ width: "80px" }}></th>
                 </tr>
               </thead>
               <tbody>
@@ -310,19 +204,11 @@ function RepairOrderDetail() {
                   <tr key={item.id}>
                     <td style={{ fontWeight: 500 }}>{item.serviceName}</td>
                     <td style={{ textAlign: "right", fontWeight: 600, color: "var(--text-main)" }}>{formatCurrency(item.totalPrice)}</td>
-                    <td style={{ textAlign: "right" }}>
-                      <button className="action-btn delete" onClick={() => openDeleteModal("service", item.id)} title="Xóa dịch vụ">
-                        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="3 6 5 6 21 6" />
-                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                        </svg>
-                      </button>
-                    </td>
                   </tr>
                 ))}
                 {services.length === 0 && (
                   <tr>
-                    <td colSpan="3" style={{ textAlign: "center", color: "var(--text-muted)", padding: "24px" }}>
+                    <td colSpan="2" style={{ textAlign: "center", color: "var(--text-muted)", padding: "24px" }}>
                       Chưa gán dịch vụ nào cho phiếu này.
                     </td>
                   </tr>
@@ -346,33 +232,6 @@ function RepairOrderDetail() {
             <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-main)" }}>Tổng: {formatCurrency(partsTotal)}</span>
           </div>
 
-          <form onSubmit={addPart} style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
-            <select
-              className="form-control"
-              value={partForm.partId}
-              onChange={(e) => setPartForm({ ...partForm, partId: e.target.value })}
-              style={{ flex: 2, height: "42px", padding: "0 12px", border: "1.5px solid var(--border)", borderRadius: "var(--radius-md)", outline: "none", backgroundColor: "#fff" }}
-            >
-              <option value="">Chọn phụ tùng từ kho...</option>
-              {allParts.map((item) => (
-                <option key={item.id} value={item.id} disabled={Number(item.quantity) <= 0}>
-                  {item.partName} - {formatCurrency(item.salePrice)} ({item.quantity} sản phẩm tồn kho)
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              className="form-control"
-              value={partForm.quantity}
-              onChange={(e) => setPartForm({ ...partForm, quantity: e.target.value })}
-              style={{ width: "70px", flex: 0, height: "42px", padding: "0 10px", border: "1.5px solid var(--border)", borderRadius: "var(--radius-md)", outline: "none" }}
-              min="1"
-            />
-            <button type="submit" className="btn-primary" disabled={addingPart} style={{ whiteSpace: "nowrap", height: "42px", padding: "0 16px" }}>
-              {addingPart ? "Đang thêm..." : "+ Thêm"}
-            </button>
-          </form>
-
           <div className="table-wrap" style={{ marginTop: 0 }}>
             <table className="data-table">
               <thead>
@@ -380,7 +239,6 @@ function RepairOrderDetail() {
                   <th>Tên phụ tùng</th>
                   <th style={{ textAlign: "center" }}>SL</th>
                   <th style={{ textAlign: "right" }}>Thành tiền</th>
-                  <th style={{ width: "80px" }}></th>
                 </tr>
               </thead>
               <tbody>
@@ -391,19 +249,11 @@ function RepairOrderDetail() {
                       <span className="badge info" style={{ fontWeight: 600 }}>{item.quantity}</span>
                     </td>
                     <td style={{ textAlign: "right", fontWeight: 600, color: "var(--text-main)" }}>{formatCurrency(item.totalPrice)}</td>
-                    <td style={{ textAlign: "right" }}>
-                      <button className="action-btn delete" onClick={() => openDeleteModal("part", item.id)} title="Xóa phụ tùng">
-                        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="3 6 5 6 21 6" />
-                          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                        </svg>
-                      </button>
-                    </td>
                   </tr>
                 ))}
                 {parts.length === 0 && (
                   <tr>
-                    <td colSpan="4" style={{ textAlign: "center", color: "var(--text-muted)", padding: "24px" }}>
+                    <td colSpan="3" style={{ textAlign: "center", color: "var(--text-muted)", padding: "24px" }}>
                       Chưa gán phụ tùng nào cho phiếu này.
                     </td>
                   </tr>
@@ -414,16 +264,6 @@ function RepairOrderDetail() {
         </div>
 
       </div>
-
-      <ConfirmModal
-        isOpen={deleteModal.isOpen}
-        title="Xóa mục đã gán"
-        message={`Bạn có chắc chắn muốn xóa ${deleteModal.type === "service" ? "dịch vụ sửa chữa" : "phụ tùng thay thế"} này khỏi phiếu sửa chữa không?`}
-        onConfirm={handleDeleteConfirm}
-        onCancel={closeDeleteModal}
-        confirmText="Xóa bỏ"
-        type="danger"
-      />
     </div>
   );
 }

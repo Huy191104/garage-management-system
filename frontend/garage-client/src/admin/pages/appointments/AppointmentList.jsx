@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import appointmentService from "../../../shared/services/appointmentService";
+import vehicleService from "../../../shared/services/vehicleService";
 import DataTable from "../../../shared/components/common/DataTable";
 import ConfirmModal from "../../../shared/components/common/ConfirmModal";
 import Pagination from "../../../shared/components/common/Pagination";
@@ -8,6 +9,7 @@ import { useToast } from "../../../shared/components/common/Toast";
 
 function AppointmentList() {
   const [appointments, setAppointments] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(0);
@@ -19,10 +21,14 @@ function AppointmentList() {
   const loadAppointments = async () => {
     setLoading(true);
     try {
-      const res = await appointmentService.getAll();
-      const data = res.data.data || [];
+      const [appRes, vehicleRes] = await Promise.all([
+        appointmentService.getAll(),
+        vehicleService.getAll({ size: 1000 })
+      ]);
+      const data = appRes.data.data || [];
       const sorted = [...data].sort((a, b) => b.id - a.id);
       setAppointments(sorted);
+      setVehicles(vehicleRes.data.data || []);
     } catch (err) {
       console.error(err);
       showToast("Thất bại", "Không thể tải danh sách lịch hẹn.", "error");
@@ -42,6 +48,22 @@ function AppointmentList() {
   const handleSearchChange = (e) => {
     setKeyword(e.target.value);
     setPage(0);
+  };
+
+  const handleStatusChange = async (appointmentId, newStatus) => {
+    try {
+      const res = await appointmentService.getById(appointmentId);
+      const appointmentData = res.data.data;
+      await appointmentService.update(appointmentId, {
+        ...appointmentData,
+        status: newStatus
+      });
+      showToast("Thành công", "Đã cập nhật trạng thái lịch hẹn.", "success");
+      loadAppointments();
+    } catch (err) {
+      console.error(err);
+      showToast("Thất bại", "Không thể cập nhật trạng thái lịch hẹn.", "error");
+    }
   };
 
   const openDeleteModal = (id) => setDeleteModal({ isOpen: true, id });
@@ -66,20 +88,6 @@ function AppointmentList() {
     return new Date(date).toLocaleString("vi-VN");
   };
 
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case "COMPLETED":
-        return <span className="badge success">Hoàn thành</span>;
-      case "CONFIRMED":
-        return <span className="badge info">Đã xác nhận</span>;
-      case "CANCELLED":
-        return <span className="badge danger">Đã hủy</span>;
-      case "PENDING":
-      default:
-        return <span className="badge warning">Chờ duyệt</span>;
-    }
-  };
-
   const columns = [
     {
       header: "#",
@@ -88,9 +96,18 @@ function AppointmentList() {
       render: (row) => <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>{row.id}</span>,
     },
     {
-      header: "Biển số xe",
+      header: "Xe sửa chữa",
       field: "licensePlate",
-      render: (row) => <span style={{ fontWeight: 600, fontFamily: "monospace" }}>{row.licensePlate}</span>,
+      render: (row) => {
+        const vehicle = vehicles.find((v) => v.id === row.vehicleId || v.licensePlate === row.licensePlate);
+        const vehicleInfo = vehicle ? `${vehicle.brandName} ${vehicle.model}` : "Chưa xác định";
+        return (
+          <div>
+            <div style={{ fontWeight: 600, color: "var(--text-main)" }}>{vehicleInfo}</div>
+            <div style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "monospace" }}>{row.licensePlate}</div>
+          </div>
+        );
+      },
     },
     {
       header: "Khách hàng",
@@ -119,7 +136,49 @@ function AppointmentList() {
     {
       header: "Trạng thái",
       field: "status",
-      render: (row) => getStatusBadge(row.status),
+      render: (row) => {
+        let badgeStyle = {
+          border: "none",
+          borderRadius: "9999px",
+          padding: "4px 10px",
+          fontSize: "11px",
+          fontWeight: 700,
+          textTransform: "uppercase",
+          outline: "none",
+          cursor: "pointer",
+          transition: "all 0.2s"
+        };
+        if (row.status === "COMPLETED") {
+          badgeStyle.backgroundColor = "#dcfce7";
+          badgeStyle.color = "#15803d";
+        } else if (row.status === "CONFIRMED") {
+          badgeStyle.backgroundColor = "#dbeafe";
+          badgeStyle.color = "#1e40af";
+        } else if (row.status === "CHECKED_IN") {
+          badgeStyle.backgroundColor = "#e0f2fe";
+          badgeStyle.color = "#0369a1";
+        } else if (row.status === "CANCELLED") {
+          badgeStyle.backgroundColor = "#fee2e2";
+          badgeStyle.color = "#b91c1c";
+        } else {
+          badgeStyle.backgroundColor = "#fef3c7";
+          badgeStyle.color = "#92400e";
+        }
+        
+        return (
+          <select
+            value={row.status || "PENDING"}
+            onChange={(e) => handleStatusChange(row.id, e.target.value)}
+            style={badgeStyle}
+          >
+            <option value="PENDING" style={{ background: "#fff", color: "#333" }}>Chờ duyệt</option>
+            <option value="CONFIRMED" style={{ background: "#fff", color: "#333" }}>Đã xác nhận</option>
+            <option value="CHECKED_IN" style={{ background: "#fff", color: "#333" }}>Đã nhận xe</option>
+            <option value="COMPLETED" style={{ background: "#fff", color: "#333" }}>Hoàn thành</option>
+            <option value="CANCELLED" style={{ background: "#fff", color: "#333" }}>Đã hủy</option>
+          </select>
+        );
+      },
     },
   ];
 

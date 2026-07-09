@@ -31,4 +31,6 @@ public class PartRequest {
     private String image;
 
     private Boolean status;
+
+    private Long vehicleBrandId;
 }

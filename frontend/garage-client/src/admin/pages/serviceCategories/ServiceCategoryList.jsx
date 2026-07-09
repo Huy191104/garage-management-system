@@ -18,7 +18,7 @@ function ServiceCategoryList() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await serviceCategoryService.getAll({ keyword: keyword || undefined, page, size: pageSize });
+      const res = await serviceCategoryService.getAll();
       const data = res.data.data || [];
       setCategories(data);
     } catch (err) {
@@ -29,8 +29,14 @@ function ServiceCategoryList() {
     }
   };
 
-  useEffect(() => { loadData(); }, [page]);
-  const handleSearch = (e) => { e.preventDefault(); setPage(0); loadData(); };
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleSearchChange = (e) => {
+    setKeyword(e.target.value);
+    setPage(0);
+  };
   const openDeleteModal = (id) => setDeleteModal({ isOpen: true, id });
   const closeDeleteModal = () => setDeleteModal({ isOpen: false, id: null });
 
@@ -72,6 +78,16 @@ function ServiceCategoryList() {
     },
   ];
 
+  const filteredCategories = keyword.trim()
+    ? categories.filter(
+        (c) =>
+          (c.name && c.name.toLowerCase().includes(keyword.toLowerCase())) ||
+          (c.description && c.description.toLowerCase().includes(keyword.toLowerCase()))
+      )
+    : categories;
+
+  const paginatedCategories = filteredCategories.slice(page * pageSize, (page + 1) * pageSize);
+
   const renderActions = (row) => (
     <>
       <Link className="action-btn edit" to={`/admin/service-categories/edit/${row.id}`} title="Sửa">
@@ -106,22 +122,19 @@ function ServiceCategoryList() {
       </div>
 
       <div className="page-toolbar">
-        <form onSubmit={handleSearch} style={{ display: "flex", flex: 1, maxWidth: 460 }}>
-          <div className="search-bar" style={{ flex: 1 }}>
-            <div className="search-bar-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
-            <input className="search-bar-input" type="text" placeholder="Tìm kiếm theo tên danh mục..." value={keyword} onChange={(e) => setKeyword(e.target.value)} />
-            <button type="submit" className="search-bar-btn">Tìm kiếm</button>
-          </div>
-        </form>
+        <div className="search-bar" style={{ flex: 1, maxWidth: 460 }}>
+          <div className="search-bar-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+          <input className="search-bar-input" type="text" placeholder="Tìm kiếm theo tên danh mục..." value={keyword} onChange={handleSearchChange} />
+        </div>
         <div style={{ marginLeft: "auto", fontSize: "13px", color: "var(--text-muted)", background: "var(--bg-subtle)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "8px 14px", fontWeight: 500 }}>
-          {loading ? "Đang tải..." : `Tìm thấy ${categories.length} danh mục`}
+          {loading ? "Đang tải..." : `Tìm thấy ${filteredCategories.length} danh mục`}
         </div>
       </div>
 
-      <DataTable columns={columns} data={categories} loading={loading} actions={renderActions} emptyMessage="Không tìm thấy danh mục dịch vụ nào." />
+      <DataTable columns={columns} data={paginatedCategories} loading={loading} actions={renderActions} emptyMessage="Không tìm thấy danh mục dịch vụ nào." />
 
-      {!loading && categories.length > 0 && (
-        <Pagination page={page} pageSize={pageSize} dataLength={categories.length} onPageChange={setPage} />
+      {!loading && filteredCategories.length > 0 && (
+        <Pagination page={page} pageSize={pageSize} dataLength={filteredCategories.length} onPageChange={setPage} />
       )}
 
       <ConfirmModal isOpen={deleteModal.isOpen} title="Xóa danh mục" message="Bạn có chắc chắn muốn xóa danh mục này không? Các dịch vụ thuộc danh mục này có thể bị ảnh hưởng." confirmText="Xóa danh mục" onConfirm={handleDeleteConfirm} onCancel={closeDeleteModal} type="danger" />

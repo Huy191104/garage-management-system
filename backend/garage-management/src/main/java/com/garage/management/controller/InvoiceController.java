@@ -90,6 +90,29 @@ public class InvoiceController {
 
 
 
+    // UPDATE
+    @PutMapping("/{id}")
+    public ApiResponse<InvoiceResponse> update(
+            @PathVariable Long id,
+            @RequestBody InvoiceRequest request) {
+
+
+        return ApiResponse.<InvoiceResponse>builder()
+
+                .success(true)
+
+                .message("Update invoice successfully")
+
+                .data(
+                        invoiceService.update(id, request)
+                )
+
+                .build();
+
+    }
+
+
+
     // DELETE
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(

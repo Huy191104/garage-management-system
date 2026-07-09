@@ -54,12 +54,28 @@ import AppointmentCreate from "../pages/appointments/AppointmentCreate";
 import AppointmentEdit from "../pages/appointments/AppointmentEdit";
 import AppointmentDetail from "../pages/appointments/AppointmentDetail";
 
+import BannerList from "../pages/banners/BannerList";
+import BannerCreate from "../pages/banners/BannerCreate";
+import BannerEdit from "../pages/banners/BannerEdit";
+
+import PromotionList from "../pages/promotions/PromotionList";
+import PromotionCreate from "../pages/promotions/PromotionCreate";
+import PromotionEdit from "../pages/promotions/PromotionEdit";
+
 function AdminRouter() {
   return (
     <Routes>
       <Route path="dashboard" element={<RoleRoute roles={["ADMIN", "MANAGER"]}><Dashboard /></RoleRoute>} />
       
       <Route path="forbidden" element={<Forbidden />} />
+
+      <Route path="banners" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><BannerList /></RoleRoute>} />
+      <Route path="banners/create" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><BannerCreate /></RoleRoute>} />
+      <Route path="banners/edit/:id" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><BannerEdit /></RoleRoute>} />
+
+      <Route path="promotions" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><PromotionList /></RoleRoute>} />
+      <Route path="promotions/create" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><PromotionCreate /></RoleRoute>} />
+      <Route path="promotions/edit/:id" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><PromotionEdit /></RoleRoute>} />
 
       <Route path="roles" element={<RoleRoute roles={["ADMIN"]}><RoleList /></RoleRoute>}/>
       <Route path="roles/create" element={<RoleRoute roles={["ADMIN"]}><RoleCreate /></RoleRoute>} />

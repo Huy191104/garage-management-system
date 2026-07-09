@@ -21,7 +21,7 @@ function Pagination({ page, pageSize, dataLength, onPageChange }) {
       <button
         className="pagination-btn"
         onClick={() => onPageChange(page + 1)}
-        disabled={dataLength < pageSize}
+        disabled={(page + 1) * pageSize >= dataLength}
       >
         Next
         <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round">

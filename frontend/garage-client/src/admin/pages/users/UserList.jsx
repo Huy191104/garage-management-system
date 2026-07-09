@@ -19,11 +19,7 @@ function UserList() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await userService.getAll({
-        keyword: keyword || undefined,
-        page,
-        size: pageSize,
-      });
+      const res = await userService.getAll();
       const data = res.data.data || [];
       setUsers(data);
     } catch (err) {
@@ -36,12 +32,11 @@ function UserList() {
 
   useEffect(() => {
     loadData();
-  }, [page]);
+  }, []);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
+  const handleSearchChange = (e) => {
+    setKeyword(e.target.value);
     setPage(0);
-    loadData();
   };
 
   const openDeleteModal = (id) => {
@@ -140,6 +135,18 @@ function UserList() {
     },
   ];
 
+  const filteredUsers = keyword.trim()
+    ? users.filter(
+        (u) =>
+          (u.fullName && u.fullName.toLowerCase().includes(keyword.toLowerCase())) ||
+          (u.username && u.username.toLowerCase().includes(keyword.toLowerCase())) ||
+          (u.email && u.email.toLowerCase().includes(keyword.toLowerCase())) ||
+          (u.role && u.role.toLowerCase().includes(keyword.toLowerCase()))
+      )
+    : users;
+
+  const paginatedUsers = filteredUsers.slice(page * pageSize, (page + 1) * pageSize);
+
   const renderActions = (row) => (
     <>
       <Link className="action-btn edit" to={`/admin/users/edit/${row.id}`} title="Sửa">
@@ -192,24 +199,21 @@ function UserList() {
 
       {/* Search Toolbar */}
       <div className="page-toolbar">
-        <form onSubmit={handleSearch} style={{ display: "flex", gap: "0", flex: 1, maxWidth: 460 }}>
-          <div className="search-bar" style={{ flex: 1 }}>
-            <div className="search-bar-icon">
-              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </div>
-            <input
-              className="search-bar-input"
-              type="text"
-              placeholder="Tìm kiếm theo tên, tên đăng nhập, email..."
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-            />
-            <button type="submit" className="search-bar-btn">Tìm kiếm</button>
+        <div className="search-bar" style={{ flex: 1, maxWidth: 460 }}>
+          <div className="search-bar-icon">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
           </div>
-        </form>
+          <input
+            className="search-bar-input"
+            type="text"
+            placeholder="Tìm kiếm theo tên, tên đăng nhập, email..."
+            value={keyword}
+            onChange={handleSearchChange}
+          />
+        </div>
 
         <div
           style={{
@@ -224,22 +228,22 @@ function UserList() {
             whiteSpace: "nowrap",
           }}
         >
-          {loading ? "Đang tải..." : `Tìm thấy ${users.length} tài khoản`}
+          {loading ? "Đang tải..." : `Tìm thấy ${filteredUsers.length} tài khoản`}
         </div>
       </div>
 
       {/* Table */}
       <DataTable
         columns={columns}
-        data={users}
+        data={paginatedUsers}
         loading={loading}
         actions={renderActions}
         emptyMessage="Không tìm thấy tài khoản người dùng nào."
       />
 
       {/* Pagination */}
-      {!loading && users.length > 0 && (
-        <Pagination page={page} pageSize={pageSize} dataLength={users.length} onPageChange={setPage} />
+      {!loading && filteredUsers.length > 0 && (
+        <Pagination page={page} pageSize={pageSize} dataLength={filteredUsers.length} onPageChange={setPage} />
       )}
 
       {/* Confirm Modal */}

@@ -22,7 +22,7 @@ function RepairServiceList() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await repairServiceService.getAll({ keyword: keyword || undefined, page, size: pageSize });
+      const res = await repairServiceService.getAll();
       const data = res.data.data || [];
       setServices(data);
     } catch (err) {
@@ -33,8 +33,14 @@ function RepairServiceList() {
     }
   };
 
-  useEffect(() => { loadData(); }, [page]);
-  const handleSearch = (e) => { e.preventDefault(); setPage(0); loadData(); };
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleSearchChange = (e) => {
+    setKeyword(e.target.value);
+    setPage(0);
+  };
   const openDeleteModal = (id) => setDeleteModal({ isOpen: true, id });
   const closeDeleteModal = () => setDeleteModal({ isOpen: false, id: null });
 
@@ -84,6 +90,17 @@ function RepairServiceList() {
     },
   ];
 
+  const filteredServices = keyword.trim()
+    ? services.filter(
+        (s) =>
+          (s.serviceName && s.serviceName.toLowerCase().includes(keyword.toLowerCase())) ||
+          (s.categoryName && s.categoryName.toLowerCase().includes(keyword.toLowerCase())) ||
+          (s.description && s.description.toLowerCase().includes(keyword.toLowerCase()))
+      )
+    : services;
+
+  const paginatedServices = filteredServices.slice(page * pageSize, (page + 1) * pageSize);
+
   const renderActions = (row) => (
     <>
       <Link className="action-btn edit" to={`/admin/repair-services/edit/${row.id}`} title="Sửa">
@@ -118,22 +135,19 @@ function RepairServiceList() {
       </div>
 
       <div className="page-toolbar">
-        <form onSubmit={handleSearch} style={{ display: "flex", flex: 1, maxWidth: 460 }}>
-          <div className="search-bar" style={{ flex: 1 }}>
-            <div className="search-bar-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
-            <input className="search-bar-input" type="text" placeholder="Tìm kiếm theo tên dịch vụ..." value={keyword} onChange={(e) => setKeyword(e.target.value)} />
-            <button type="submit" className="search-bar-btn">Tìm kiếm</button>
-          </div>
-        </form>
+        <div className="search-bar" style={{ flex: 1, maxWidth: 460 }}>
+          <div className="search-bar-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+          <input className="search-bar-input" type="text" placeholder="Tìm kiếm theo tên dịch vụ..." value={keyword} onChange={handleSearchChange} />
+        </div>
         <div style={{ marginLeft: "auto", fontSize: "13px", color: "var(--text-muted)", background: "var(--bg-subtle)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "8px 14px", fontWeight: 500 }}>
-          {loading ? "Đang tải..." : `Tìm thấy ${services.length} dịch vụ`}
+          {loading ? "Đang tải..." : `Tìm thấy ${filteredServices.length} dịch vụ`}
         </div>
       </div>
 
-      <DataTable columns={columns} data={services} loading={loading} actions={renderActions} emptyMessage="Chưa cấu hình dịch vụ sửa chữa nào." />
+      <DataTable columns={columns} data={paginatedServices} loading={loading} actions={renderActions} emptyMessage="Chưa cấu hình dịch vụ sửa chữa nào." />
 
-      {!loading && services.length > 0 && (
-        <Pagination page={page} pageSize={pageSize} dataLength={services.length} onPageChange={setPage} />
+      {!loading && filteredServices.length > 0 && (
+        <Pagination page={page} pageSize={pageSize} dataLength={filteredServices.length} onPageChange={setPage} />
       )}
 
       <ConfirmModal isOpen={deleteModal.isOpen} title="Xóa dịch vụ" message="Bạn có chắc chắn muốn xóa dịch vụ sửa chữa này không? Các phiếu sửa chữa đang hoạt động có thể bị ảnh hưởng." confirmText="Xóa dịch vụ" onConfirm={handleDeleteConfirm} onCancel={closeDeleteModal} type="danger" />

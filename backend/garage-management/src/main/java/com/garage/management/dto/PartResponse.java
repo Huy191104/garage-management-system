@@ -24,4 +24,8 @@ public class PartResponse {
     private String image;
 
     private Boolean status;
+
+    private Long vehicleBrandId;
+
+    private String vehicleBrandName;
 }

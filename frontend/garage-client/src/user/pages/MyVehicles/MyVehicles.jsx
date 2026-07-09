@@ -13,7 +13,7 @@ function MyVehicles() {
   const [submitting, setSubmitting] = useState(false);
   
   const { showToast } = useToast();
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const user = JSON.parse(sessionStorage.getItem("user") || "null");
 
   // New vehicle form state
   const [form, setForm] = useState({

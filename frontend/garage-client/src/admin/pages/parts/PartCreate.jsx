@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import partService from "../../../shared/services/partService";
+import vehicleBrandService from "../../../shared/services/vehicleBrandService";
 import FormInput from "../../../shared/components/common/FormInput";
 import { useToast } from "../../../shared/components/common/Toast";
 
@@ -9,11 +10,54 @@ function PartCreate() {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const { showToast } = useToast();
-  const [form, setForm] = useState({ partName: "", unit: "", quantity: 0, importPrice: 0, salePrice: 0, image: "", status: true });
+  const [form, setForm] = useState({ partName: "", unit: "", quantity: 0, importPrice: 0, salePrice: 0, image: "", status: true, vehicleBrandId: "" });
+  const [brands, setBrands] = useState([]);
 
   const [imagePreview, setImagePreview] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
 
+  useEffect(() => {
+    const loadBrands = async () => {
+      try {
+        const res = await vehicleBrandService.getAll();
+        setBrands(res.data.data || []);
+      } catch (err) {
+        console.error("Không thể tải danh sách hãng xe", err);
+      }
+    };
+    loadBrands();
+  }, []);
+  const predefinedUnits = ["cái", "bộ", "cặp", "chai", "hộp", "bình"];
+  const [selectUnitValue, setSelectUnitValue] = useState("");
+
+  const handleSelectUnitChange = (e) => {
+    const val = e.target.value;
+    setSelectUnitValue(val);
+    if (val && val !== "other") {
+      setForm((prev) => ({ ...prev, unit: val }));
+      if (errors.unit) setErrors((prev) => ({ ...prev, unit: "" }));
+    } else if (val === "other") {
+      if (predefinedUnits.includes(form.unit)) {
+        setForm((prev) => ({ ...prev, unit: "" }));
+      }
+    } else {
+      setForm((prev) => ({ ...prev, unit: "" }));
+    }
+  };
+
+  const handleTextInputUnitChange = (e) => {
+    const val = e.target.value;
+    setForm((prev) => ({ ...prev, unit: val }));
+    if (errors.unit) setErrors((prev) => ({ ...prev, unit: "" }));
+
+    if (predefinedUnits.includes(val.toLowerCase().trim())) {
+      setSelectUnitValue(val.toLowerCase().trim());
+    } else if (val.trim() === "") {
+      setSelectUnitValue("");
+    } else {
+      setSelectUnitValue("other");
+    }
+  };
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -60,7 +104,8 @@ function PartCreate() {
         image: imagePath,
         quantity: Number(form.quantity), 
         importPrice: Number(form.importPrice), 
-        salePrice: Number(form.salePrice) 
+        salePrice: Number(form.salePrice),
+        vehicleBrandId: form.vehicleBrandId ? Number(form.vehicleBrandId) : null
       });
       showToast("Thành công", "Đã thêm phụ tùng vào kho.", "success");
       navigate("/admin/parts");
@@ -94,8 +139,89 @@ function PartCreate() {
           <div className="form-card-body">
             <div className="form-grid-2" style={{ gap: "20px" }}>
               <FormInput label="Tên phụ tùng" name="partName" value={form.partName} onChange={change} error={errors.partName} required placeholder="Ví dụ: Lọc nhớt, Má phanh, Bugi" />
-              <FormInput label="Đơn vị tính" name="unit" value={form.unit} onChange={change} error={errors.unit} required placeholder="Ví dụ: Cái, Bộ, Hộp" hint="Đơn vị đo lường cho phụ tùng này" />
+              <div className="field">
+                <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-main)" }}>
+                  Đơn vị tính <span className="field-required"> *</span>
+                </label>
+                <div style={{ display: "flex", gap: "10px", marginTop: "8px" }}>
+                  <select
+                    value={selectUnitValue}
+                    onChange={handleSelectUnitChange}
+                    style={{
+                      width: "150px",
+                      padding: "10px 12px",
+                      border: "1.5px solid var(--border)",
+                      borderRadius: "var(--radius-md)",
+                      backgroundColor: "#fff",
+                      outline: "none",
+                      fontSize: "14px"
+                    }}
+                  >
+                    <option value="">-- Chọn đơn vị --</option>
+                    <option value="cái">Cái</option>
+                    <option value="bộ">Bộ</option>
+                    <option value="cặp">Cặp</option>
+                    <option value="chai">Chai</option>
+                    <option value="hộp">Hộp</option>
+                    <option value="bình">Bình</option>
+                    <option value="other">Tự nhập / Khác...</option>
+                  </select>
+                  <input
+                    type="text"
+                    name="unit"
+                    value={form.unit}
+                    onChange={handleTextInputUnitChange}
+                    placeholder="Nhập đơn vị tính (ví dụ: cái, bộ...)"
+                    className={`form-control ${errors.unit ? "is-invalid" : ""}`}
+                    style={{ flex: 1 }}
+                    required
+                  />
+                </div>
+                {errors.unit && (
+                  <div className="invalid-feedback" style={{ display: "block", marginTop: "4px" }}>
+                    <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="10" />
+                      <line x1="12" y1="8" x2="12" y2="12" />
+                      <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                    {errors.unit}
+                  </div>
+                )}
+                <span className="field-hint" style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px", display: "block" }}>
+                  Đơn vị đo lường cho phụ tùng này (Chọn sẵn hoặc tự nhập tự do)
+                </span>
+              </div>
               <FormInput label="Số lượng tồn kho ban đầu" name="quantity" type="number" value={form.quantity} onChange={change} error={errors.quantity} required />
+              <div className="field">
+                <label htmlFor="vehicleBrandId" style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-main)" }}>Hãng xe thích hợp</label>
+                <select
+                  id="vehicleBrandId"
+                  name="vehicleBrandId"
+                  value={form.vehicleBrandId}
+                  onChange={change}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    marginTop: "8px",
+                    padding: "10px 12px",
+                    border: "1.5px solid var(--border)",
+                    borderRadius: "var(--radius-md)",
+                    backgroundColor: "#fff",
+                    outline: "none",
+                    fontSize: "14px"
+                  }}
+                >
+                  <option value="">-- Tất cả hãng xe (Dùng chung) --</option>
+                  {brands.map((brand) => (
+                    <option key={brand.id} value={brand.id}>
+                      {brand.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="field-hint" style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px", display: "block" }}>
+                  Liên kết phụ tùng với hãng xe chuyên dụng
+                </span>
+              </div>
               <FormInput label="Đơn giá nhập chuẩn (₫)" name="importPrice" type="number" value={form.importPrice} onChange={change} error={errors.importPrice} required />
               <FormInput label="Đơn giá bán chuẩn (₫)" name="salePrice" type="number" value={form.salePrice} onChange={change} error={errors.salePrice} required hint="Nên lớn hơn hoặc bằng giá nhập" />
               <div className="field">
@@ -137,14 +263,6 @@ function PartCreate() {
                     />
                   </div>
                 )}
-              </div>
-              <div className="field" style={{ gridColumn: "1 / -1" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "14px 16px", background: "var(--bg-subtle)", borderRadius: "var(--radius-md)", border: "1.5px solid var(--border)" }}>
-                  <input id="part-status" type="checkbox" name="status" checked={form.status} onChange={change} style={{ width: "16px", height: "16px", cursor: "pointer", accentColor: "var(--primary)" }} />
-                  <label htmlFor="part-status" style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-main)", cursor: "pointer" }}>
-                    Hoạt động — Có thể sử dụng cho phiếu sửa chữa
-                  </label>
-                </div>
               </div>
             </div>
           </div>

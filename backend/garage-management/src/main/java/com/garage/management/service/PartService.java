@@ -3,7 +3,9 @@ package com.garage.management.service;
 import com.garage.management.dto.PartRequest;
 import com.garage.management.dto.PartResponse;
 import com.garage.management.entity.Part;
+import com.garage.management.entity.VehicleBrand;
 import com.garage.management.repository.PartRepository;
+import com.garage.management.repository.VehicleBrandRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,9 +16,16 @@ import java.util.List;
 public class PartService {
 
     private final PartRepository partRepository;
+    private final VehicleBrandRepository vehicleBrandRepository;
 
     // CREATE
     public PartResponse create(PartRequest request) {
+
+        VehicleBrand vehicleBrand = null;
+        if (request.getVehicleBrandId() != null) {
+            vehicleBrand = vehicleBrandRepository.findById(request.getVehicleBrandId())
+                    .orElseThrow(() -> new RuntimeException("Vehicle Brand not found"));
+        }
 
         Part part = Part.builder()
                 .partName(request.getPartName())
@@ -26,6 +35,7 @@ public class PartService {
                 .salePrice(request.getSalePrice())
                 .image(request.getImage())
                 .status(request.getStatus())
+                .vehicleBrand(vehicleBrand)
                 .build();
 
         part = partRepository.save(part);
@@ -72,6 +82,12 @@ public class PartService {
                 .orElseThrow(() ->
                         new RuntimeException("Part not found"));
 
+        VehicleBrand vehicleBrand = null;
+        if (request.getVehicleBrandId() != null) {
+            vehicleBrand = vehicleBrandRepository.findById(request.getVehicleBrandId())
+                    .orElseThrow(() -> new RuntimeException("Vehicle Brand not found"));
+        }
+
         part.setPartName(request.getPartName());
         part.setUnit(request.getUnit());
         part.setQuantity(request.getQuantity());
@@ -79,6 +95,7 @@ public class PartService {
         part.setSalePrice(request.getSalePrice());
         part.setImage(request.getImage());
         part.setStatus(request.getStatus());
+        part.setVehicleBrand(vehicleBrand);
 
         part = partRepository.save(part);
 
@@ -97,6 +114,12 @@ public class PartService {
 
     // MAPPER
     private PartResponse mapToResponse(Part part) {
+        Long vehicleBrandId = null;
+        String vehicleBrandName = null;
+        if (part.getVehicleBrand() != null) {
+            vehicleBrandId = part.getVehicleBrand().getId();
+            vehicleBrandName = part.getVehicleBrand().getName();
+        }
 
         return PartResponse.builder()
                 .id(part.getId())
@@ -107,6 +130,8 @@ public class PartService {
                 .salePrice(part.getSalePrice())
                 .image(part.getImage())
                 .status(part.getStatus())
+                .vehicleBrandId(vehicleBrandId)
+                .vehicleBrandName(vehicleBrandName)
                 .build();
     }
 }

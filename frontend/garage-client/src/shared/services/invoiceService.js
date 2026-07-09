@@ -39,6 +39,16 @@ return axiosClient.delete(
 `/invoices/${id}`
 );
 
+},
+
+
+update(id, data){
+
+return axiosClient.put(
+`/invoices/${id}`,
+data
+);
+
 }
 
 

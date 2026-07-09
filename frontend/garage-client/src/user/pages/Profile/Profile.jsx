@@ -5,7 +5,7 @@ import { useToast } from "../../../shared/components/common/Toast";
 
 function Profile() {
   const { showToast } = useToast();
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const user = JSON.parse(sessionStorage.getItem("user") || "null");
 
   const [loading, setLoading] = useState(user && user.id ? true : false);
   const [submitting, setSubmitting] = useState(false);
@@ -78,7 +78,7 @@ function Profile() {
       
       // Update local storage user info
       const updatedUser = { ...user, fullName: payload.fullName, email: payload.email, username: payload.username };
-      localStorage.setItem("user", JSON.stringify(updatedUser));
+      sessionStorage.setItem("user", JSON.stringify(updatedUser));
       
       showToast("Thành công", "Đã cập nhật thông tin tài khoản thành công.", "success");
     } catch (err) {

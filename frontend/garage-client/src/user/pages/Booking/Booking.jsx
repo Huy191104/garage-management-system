@@ -16,7 +16,7 @@ function Booking() {
   const initialTime = searchParams.get("time");
   const { showToast } = useToast();
 
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const user = JSON.parse(sessionStorage.getItem("user") || "null");
 
   const initialBookingDate = (initialDate && initialTime) ? `${initialDate}T${initialTime}` : "";
   const initialNote = "";
@@ -64,10 +64,13 @@ function Booking() {
   const loadOptions = async () => {
     setLoadingOptions(true);
     try {
+      const isAdminOrStaff = user && ["ADMIN", "MANAGER", "STAFF", "TECHNICIAN"].includes(user.role);
       const [brandRes, serviceRes, userRes] = await Promise.all([
         vehicleBrandService.getAll().catch(() => ({ data: { data: [] } })),
         repairServiceService.getAll({ size: 100 }).catch(() => ({ data: { data: [] } })),
-        userService.getAll().catch(() => ({ data: { data: [] } }))
+        isAdminOrStaff 
+          ? userService.getAll().catch(() => ({ data: { data: [] } })) 
+          : Promise.resolve({ data: { data: [] } })
       ]);
 
       const brandList = brandRes?.data?.data || [];

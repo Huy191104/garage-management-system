@@ -34,7 +34,7 @@ public class DashboardService {
                 .totalUsers(userRepository.count())
                 .pendingRepairOrders(repairOrderRepository.countByStatus("PENDING"))
                 .processingRepairOrders(repairOrderRepository.countByStatus("PROCESSING"))
-                .doneRepairOrders(repairOrderRepository.countByStatus("DONE"))
+                .doneRepairOrders(repairOrderRepository.countByStatus("COMPLETED"))
                 .build();
     }
 }

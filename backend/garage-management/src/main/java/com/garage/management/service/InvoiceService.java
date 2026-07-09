@@ -106,6 +106,26 @@ public class InvoiceService {
         return mapToResponse(invoice);
     }
 
+    // UPDATE
+    public InvoiceResponse update(
+            Long id, InvoiceRequest request) {
+
+        Invoice invoice =
+                invoiceRepository.findById(id)
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "Invoice not found"));
+
+        invoice.setPaymentMethod(
+                request.getPaymentMethod());
+        invoice.setStatus(
+                request.getStatus());
+
+        invoice = invoiceRepository.save(invoice);
+
+        return mapToResponse(invoice);
+    }
+
     // DELETE
     public void delete(Long id) {
 

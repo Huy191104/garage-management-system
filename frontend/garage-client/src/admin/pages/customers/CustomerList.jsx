@@ -19,11 +19,7 @@ function CustomerList() {
   const loadCustomers = async () => {
     setLoading(true);
     try {
-      const res = await customerService.getAll({
-        keyword: keyword || undefined,
-        page,
-        size: pageSize,
-      });
+      const res = await customerService.getAll();
       const data = res.data.data || [];
       setCustomers(data);
     } catch (error) {
@@ -36,12 +32,11 @@ function CustomerList() {
 
   useEffect(() => {
     loadCustomers();
-  }, [page]);
+  }, []);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
+  const handleSearchChange = (e) => {
+    setKeyword(e.target.value);
     setPage(0);
-    loadCustomers();
   };
 
   const openDeleteModal = (id) => setDeleteModal({ isOpen: true, id });
@@ -149,6 +144,18 @@ function CustomerList() {
     },
   ];
 
+  const filteredCustomers = keyword.trim()
+    ? customers.filter(
+        (c) =>
+          (c.fullName && c.fullName.toLowerCase().includes(keyword.toLowerCase())) ||
+          (c.phone && c.phone.includes(keyword)) ||
+          (c.email && c.email.toLowerCase().includes(keyword.toLowerCase())) ||
+          (c.username && c.username.toLowerCase().includes(keyword.toLowerCase()))
+      )
+    : customers;
+
+  const paginatedCustomers = filteredCustomers.slice(page * pageSize, (page + 1) * pageSize);
+
   const renderActions = (row) => (
     <>
       <Link className="action-btn view" to={`/admin/customers/${row.id}`} title="Xem chi tiết">
@@ -208,24 +215,21 @@ function CustomerList() {
 
       {/* Search Toolbar */}
       <div className="page-toolbar">
-        <form onSubmit={handleSearch} style={{ display: "flex", gap: "0", flex: 1, maxWidth: 460 }}>
-          <div className="search-bar" style={{ flex: 1 }}>
-            <div className="search-bar-icon">
-              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </div>
-            <input
-              className="search-bar-input"
-              type="text"
-              placeholder="Tìm kiếm theo tên, SĐT, email..."
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-            />
-            <button type="submit" className="search-bar-btn">Tìm kiếm</button>
+        <div className="search-bar" style={{ flex: 1, maxWidth: 460 }}>
+          <div className="search-bar-icon">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
           </div>
-        </form>
+          <input
+            className="search-bar-input"
+            type="text"
+            placeholder="Tìm kiếm theo tên, SĐT, email..."
+            value={keyword}
+            onChange={handleSearchChange}
+          />
+        </div>
 
         <div
           style={{
@@ -240,22 +244,22 @@ function CustomerList() {
             whiteSpace: "nowrap",
           }}
         >
-          {loading ? "Đang tải..." : `Tìm thấy ${customers.length} khách hàng`}
+          {loading ? "Đang tải..." : `Tìm thấy ${filteredCustomers.length} khách hàng`}
         </div>
       </div>
 
       {/* Table */}
       <DataTable
         columns={columns}
-        data={customers}
+        data={paginatedCustomers}
         loading={loading}
         actions={renderActions}
         emptyMessage="Không tìm thấy khách hàng nào. Hãy thử điều chỉnh từ khóa tìm kiếm."
       />
 
       {/* Pagination */}
-      {!loading && customers.length > 0 && (
-        <Pagination page={page} pageSize={pageSize} dataLength={customers.length} onPageChange={setPage} />
+      {!loading && filteredCustomers.length > 0 && (
+        <Pagination page={page} pageSize={pageSize} dataLength={filteredCustomers.length} onPageChange={setPage} />
       )}
 
       {/* Confirm Delete Modal */}

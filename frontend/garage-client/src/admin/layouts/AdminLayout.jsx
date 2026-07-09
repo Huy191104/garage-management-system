@@ -25,6 +25,34 @@ const groups = [
     ],
   },
   {
+    title: "Giao diện & Marketing",
+    links: [
+      {
+        to: "/admin/banners",
+        label: "Quản lý Banner",
+        roles: ["ADMIN", "MANAGER", "STAFF"],
+        icon: (
+          <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <line x1="9" y1="3" x2="9" y2="21" />
+            <line x1="3" y1="9" x2="21" y2="9" />
+          </svg>
+        ),
+      },
+      {
+        to: "/admin/promotions",
+        label: "Khuyến mãi",
+        roles: ["ADMIN", "MANAGER", "STAFF"],
+        icon: (
+          <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+            <line x1="7" y1="7" x2="7.01" y2="7" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
     title: "Khách hàng & Xe",
     links: [
       {
@@ -180,7 +208,7 @@ import { ToastProvider } from "../../shared/components/common/Toast";
 // Keep the rest of groups definition...
 // Rename AdminLayout to AdminLayoutContent
 function AdminLayoutContent() {
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const user = JSON.parse(sessionStorage.getItem("user") || "null");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
@@ -353,7 +381,7 @@ function AdminLayoutContent() {
   };
 
   const handleLogoutAction = () => {
-    localStorage.removeItem("user");
+    sessionStorage.removeItem("user");
     navigate("/admin/login");
   };
 

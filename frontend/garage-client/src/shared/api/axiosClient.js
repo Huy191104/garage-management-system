@@ -14,7 +14,7 @@ const axiosClient = axios.create({
 // Add a request interceptor to attach JWT token
 axiosClient.interceptors.request.use(
     (config) => {
-        const user = JSON.parse(localStorage.getItem("user") || "null");
+        const user = JSON.parse(sessionStorage.getItem("user") || "null");
         if (user && user.token) {
             config.headers["Authorization"] = `Bearer ${user.token}`;
         }
@@ -34,7 +34,7 @@ axiosClient.interceptors.response.use(
         if (error.response) {
             const status = error.response.status;
             if (status === 401) {
-                localStorage.removeItem("user");
+                sessionStorage.removeItem("user");
                 window.location.href = "/login";
             }
         }

@@ -1,32 +1,63 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import repairOrderService from "../../../shared/services/repairOrderService";
+import repairOrderServiceDetailService from "../../../shared/services/repairOrderServiceDetailService";
+import repairOrderPartService from "../../../shared/services/repairOrderPartService";
+import repairService from "../../../shared/services/repairServiceService";
+import partService from "../../../shared/services/partService";
 import vehicleService from "../../../shared/services/vehicleService";
 import userService from "../../../shared/services/userService";
 import FormInput from "../../../shared/components/common/FormInput";
 import SelectInput from "../../../shared/components/common/SelectInput";
 import { useToast } from "../../../shared/components/common/Toast";
 
+function formatCurrency(value) {
+  return Number(value || 0).toLocaleString("vi-VN") + " ₫";
+}
+
 function RepairOrderCreate() {
   const navigate = useNavigate();
   const [vehicles, setVehicles] = useState([]);
   const [users, setUsers] = useState([]);
+  const [allServices, setAllServices] = useState([]);
+  const [allParts, setAllParts] = useState([]);
+  
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const { showToast } = useToast();
-  const [form, setForm] = useState({ vehicleId: "", staffId: "", createdDate: "", expectedDate: "", status: "PENDING", note: "" });
+  
+  const [form, setForm] = useState({ vehicleId: "", staffId: "", createdDate: "", expectedDate: "", status: "PENDING" });
+  
+  // Local lists for services and parts
+  const [selectedServices, setSelectedServices] = useState([]);
+  const [selectedParts, setSelectedParts] = useState([]);
+
+  // Sub-forms for adding items
+  const [serviceForm, setServiceForm] = useState({ serviceId: "" });
+  const [partForm, setPartForm] = useState({ partId: "", quantity: 1 });
+
+  // Search filter keywords
+  const [serviceSearch, setServiceSearch] = useState("");
+  const [partSearch, setPartSearch] = useState("");
 
   useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [vehicleRes, userRes] = await Promise.all([vehicleService.getAll(), userService.getAll()]);
+      const [vehicleRes, userRes, servicesList, partsList] = await Promise.all([
+        vehicleService.getAll(),
+        userService.getAll(),
+        repairService.getAll(),
+        partService.getAll()
+      ]);
       setVehicles(vehicleRes.data.data || []);
       setUsers((userRes.data.data || []).filter((u) => u.role === "TECHNICIAN"));
+      setAllServices(servicesList.data.data || []);
+      setAllParts(partsList.data.data || []);
     } catch (err) {
-      showToast("Lỗi", "Không thể tải danh sách xe hoặc nhân viên.", "error");
+      showToast("Lỗi", "Không thể tải danh sách cấu hình phiếu sửa chữa.", "error");
     } finally {
       setLoading(false);
     }
@@ -35,6 +66,70 @@ function RepairOrderCreate() {
   const change = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
     if (errors[e.target.name]) setErrors((prev) => ({ ...prev, [e.target.name]: "" }));
+  };
+
+  const addService = (e) => {
+    e.preventDefault();
+    if (!serviceForm.serviceId) {
+      showToast("Cảnh báo", "Vui lòng chọn dịch vụ trước.", "warning");
+      return;
+    }
+    const selectedSrv = allServices.find((s) => String(s.id) === String(serviceForm.serviceId));
+    if (selectedSrv) {
+      if (selectedServices.some((s) => String(s.serviceId) === String(selectedSrv.id))) {
+        showToast("Cảnh báo", "Dịch vụ này đã được thêm.", "warning");
+        return;
+      }
+      setSelectedServices([...selectedServices, {
+        id: Date.now(),
+        serviceId: selectedSrv.id,
+        serviceName: selectedSrv.serviceName,
+        price: selectedSrv.price,
+        totalPrice: selectedSrv.price
+      }]);
+      setServiceForm({ serviceId: "" });
+    }
+  };
+
+  const removeService = (tempId) => {
+    setSelectedServices(selectedServices.filter((s) => s.id !== tempId));
+  };
+
+  const addPart = (e) => {
+    e.preventDefault();
+    if (!partForm.partId) {
+      showToast("Cảnh báo", "Vui lòng chọn phụ tùng.", "warning");
+      return;
+    }
+    if (Number(partForm.quantity) <= 0) {
+      showToast("Cảnh báo", "Số lượng phải ít nhất là 1.", "warning");
+      return;
+    }
+
+    const selectedPt = allParts.find((p) => String(p.id) === String(partForm.partId));
+    if (selectedPt) {
+      if (Number(selectedPt.quantity) < Number(partForm.quantity)) {
+        showToast("Cảnh báo", `Không đủ hàng tồn kho. Chỉ còn ${selectedPt.quantity} sản phẩm.`, "warning");
+        return;
+      }
+      if (selectedParts.some((p) => String(p.partId) === String(selectedPt.id))) {
+        showToast("Cảnh báo", "Phụ tùng này đã được thêm.", "warning");
+        return;
+      }
+      setSelectedParts([...selectedParts, {
+        id: Date.now(),
+        partId: selectedPt.id,
+        partName: selectedPt.partName,
+        salePrice: selectedPt.salePrice,
+        quantity: Number(partForm.quantity),
+        totalPrice: Number(selectedPt.salePrice) * Number(partForm.quantity)
+      }]);
+      setPartForm({ partId: "", quantity: 1 });
+    }
+  };
+
+  const removePart = (tempId) => {
+    setSelectedParts(selectedParts.filter((p) => p.id !== tempId));
   };
 
   const validate = () => {
@@ -53,7 +148,33 @@ function RepairOrderCreate() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await repairOrderService.create({ ...form, vehicleId: Number(form.vehicleId), staffId: Number(form.staffId) });
+      // 1. Create repair order
+      const res = await repairOrderService.create({ 
+        ...form, 
+        vehicleId: Number(form.vehicleId), 
+        staffId: Number(form.staffId),
+        note: "" // Note replaced by services list
+      });
+      const orderId = res.data.data.id;
+
+      // 2. Save services sequentially
+      for (const s of selectedServices) {
+        await repairOrderServiceDetailService.create({
+          repairOrderId: Number(orderId),
+          serviceId: Number(s.serviceId),
+          quantity: 1
+        });
+      }
+
+      // 3. Save parts sequentially
+      for (const p of selectedParts) {
+        await repairOrderPartService.create({
+          repairOrderId: Number(orderId),
+          partId: Number(p.partId),
+          quantity: Number(p.quantity)
+        });
+      }
+
       showToast("Thành công", "Đã tạo phiếu sửa chữa thành công.", "success");
       navigate("/admin/repair-orders");
     } catch (err) {
@@ -63,9 +184,31 @@ function RepairOrderCreate() {
     }
   };
 
+  const selectedVehicle = vehicles.find((v) => String(v.id) === String(form.vehicleId));
+  const customerName = selectedVehicle ? selectedVehicle.customerName : "";
+  const vehicleBrandName = selectedVehicle ? selectedVehicle.brandName : null;
+
+  // Filter parts by brand and search keyword
+  const filteredParts = allParts.filter((part) => {
+    if (!vehicleBrandName) return true;
+    return !part.vehicleBrandName || part.vehicleBrandName.toLowerCase() === vehicleBrandName.toLowerCase();
+  });
+
+  const searchedParts = filteredParts.filter((part) =>
+    part.partName.toLowerCase().includes(partSearch.toLowerCase())
+  );
+
+  const searchedServices = allServices.filter((srv) =>
+    srv.serviceName.toLowerCase().includes(serviceSearch.toLowerCase())
+  );
+
   const vehicleOptions = vehicles.map((v) => ({ value: v.id, label: `${v.licensePlate} (${v.brandName} ${v.model})` }));
   const staffOptions = users.map((u) => ({ value: u.id, label: u.fullName }));
   const statusOptions = [{ value: "PENDING", label: "CHỜ XỬ LÝ" }, { value: "PROCESSING", label: "ĐANG SỬA CHỮA" }, { value: "DONE", label: "HOÀN THÀNH" }];
+
+  const servicesTotal = selectedServices.reduce((sum, s) => sum + Number(s.totalPrice || 0), 0);
+  const partsTotal = selectedParts.reduce((sum, p) => sum + Number(p.totalPrice || 0), 0);
+  const grandTotal = servicesTotal + partsTotal;
 
   if (loading) return (
     <div className="spinner-container"><div className="spinner" /><p style={{ color: "var(--text-muted)", fontSize: "14px", fontWeight: 500 }}>Đang tải cấu hình...</p></div>
@@ -87,21 +230,194 @@ function RepairOrderCreate() {
             </div>
             <div>
               <div className="form-card-title">Tạo phiếu sửa chữa</div>
-              <div className="form-card-subtitle">Lên lịch sửa chữa xe mới và phân công kỹ thuật viên</div>
+              <div className="form-card-subtitle">Lên lịch sửa chữa xe mới, chỉ định dịch vụ và linh kiện thay thế</div>
+            </div>
+            <div style={{ marginLeft: "auto", fontSize: "16px", fontWeight: 700, color: "var(--success)" }}>
+              Tổng chi phí: {formatCurrency(grandTotal)}
             </div>
           </div>
 
           <div className="form-card-body">
             <div className="form-grid-2" style={{ gap: "20px" }}>
               <SelectInput label="Xe sửa chữa" name="vehicleId" value={form.vehicleId} onChange={change} options={vehicleOptions} error={errors.vehicleId} required placeholder="Chọn xe" />
+              <FormInput label="Chủ xe / Tên khách hàng" name="customerName" value={customerName || "Chưa chọn xe"} readOnly style={{ backgroundColor: "var(--bg-subtle)", cursor: "not-allowed" }} />
+              
               <SelectInput label="Kỹ thuật viên phụ trách" name="staffId" value={form.staffId} onChange={change} options={staffOptions} error={errors.staffId} required placeholder="Chọn kỹ thuật viên" />
               <FormInput label="Ngày lập phiếu" name="createdDate" type="datetime-local" value={form.createdDate} onChange={change} error={errors.createdDate} required />
+              
               <FormInput label="Ngày hẹn trả xe" name="expectedDate" type="datetime-local" value={form.expectedDate} onChange={change} error={errors.expectedDate} required />
-              <SelectInput label="Trạng thái hiện tại" name="status" value={form.status} onChange={change} options={statusOptions} placeholder="Chọn trạng thái" />
+              
+              <div style={{ gridColumn: "1 / -1", borderTop: "1.5px dashed var(--border)", margin: "10px 0" }}></div>
+
+              {/* Services Block */}
               <div style={{ gridColumn: "1 / -1" }}>
-                <div className="field">
-                  <label htmlFor="note">Ghi chú đặc biệt / Triệu chứng lỗi</label>
-                  <textarea id="note" name="note" value={form.note} onChange={change} placeholder="Mô tả sự cố của xe, yêu cầu của khách hàng..." rows={3} style={{ border: "1.5px solid var(--border)", borderRadius: "var(--radius-md)", padding: "10px 14px", fontFamily: "inherit", fontSize: "14px", outline: "none", resize: "vertical", transition: "all 0.2s" }} />
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+                  <h4 style={{ fontSize: "15px", fontWeight: 700, color: "var(--text-main)", display: "flex", alignItems: "center", gap: "8px" }}>
+                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="var(--primary)" strokeWidth="2" fill="none"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                    Công việc & Dịch vụ sửa chữa
+                  </h4>
+                  <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--primary)" }}>Tổng dịch vụ: {formatCurrency(servicesTotal)}</span>
+                </div>
+                
+                <div style={{ display: "flex", gap: "10px", marginBottom: "14px", flexWrap: "wrap" }}>
+                  <input
+                    type="text"
+                    placeholder="🔍 Tìm nhanh..."
+                    value={serviceSearch}
+                    onChange={(e) => setServiceSearch(e.target.value)}
+                    className="form-control"
+                    style={{
+                      width: "160px",
+                      height: "42px",
+                      padding: "0 12px",
+                      border: "1.5px solid var(--border)",
+                      borderRadius: "var(--radius-md)",
+                      outline: "none",
+                      backgroundColor: "#fff",
+                      fontSize: "14px"
+                    }}
+                  />
+                  <select
+                    className="form-control"
+                    value={serviceForm.serviceId}
+                    onChange={(e) => setServiceForm({ serviceId: e.target.value })}
+                    style={{ flex: 1, height: "42px", padding: "0 12px", border: "1.5px solid var(--border)", borderRadius: "var(--radius-md)", outline: "none", backgroundColor: "#fff" }}
+                  >
+                    <option value="">Chọn dịch vụ ({searchedServices.length} kết quả)...</option>
+                    {searchedServices.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.serviceName} ({formatCurrency(item.price)})
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" onClick={addService} className="btn-primary" style={{ whiteSpace: "nowrap", height: "42px", padding: "0 16px" }}>
+                    + Thêm công việc
+                  </button>
+                </div>
+
+                <div className="table-wrap" style={{ marginTop: 0 }}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Tên dịch vụ</th>
+                        <th style={{ textAlign: "right" }}>Đơn giá</th>
+                        <th style={{ width: "80px", textAlign: "right" }}>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedServices.map((item) => (
+                        <tr key={item.id}>
+                          <td style={{ fontWeight: 500 }}>{item.serviceName}</td>
+                          <td style={{ textAlign: "right", fontWeight: 600 }}>{formatCurrency(item.price)}</td>
+                          <td style={{ textAlign: "right" }}>
+                            <button type="button" className="action-btn delete" onClick={() => removeService(item.id)} title="Xóa">
+                              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2.5" fill="none"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {selectedServices.length === 0 && (
+                        <tr>
+                          <td colSpan="3" style={{ textAlign: "center", color: "var(--text-muted)", padding: "20px" }}>
+                            Chưa chọn dịch vụ nào.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div style={{ gridColumn: "1 / -1", borderTop: "1.5px dashed var(--border)", margin: "10px 0" }}></div>
+
+              {/* Parts Block */}
+              <div style={{ gridColumn: "1 / -1" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+                  <h4 style={{ fontSize: "15px", fontWeight: 700, color: "var(--text-main)", display: "flex", alignItems: "center", gap: "8px" }}>
+                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="var(--primary)" strokeWidth="2" fill="none"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" /></svg>
+                    Phụ tùng thay thế gán vào
+                  </h4>
+                  <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--primary)" }}>Tổng phụ tùng: {formatCurrency(partsTotal)}</span>
+                </div>
+                
+                <div style={{ display: "flex", gap: "10px", marginBottom: "14px", flexWrap: "wrap" }}>
+                  <input
+                    type="text"
+                    placeholder="🔍 Tìm nhanh..."
+                    value={partSearch}
+                    onChange={(e) => setPartSearch(e.target.value)}
+                    className="form-control"
+                    style={{
+                      width: "160px",
+                      height: "42px",
+                      padding: "0 12px",
+                      border: "1.5px solid var(--border)",
+                      borderRadius: "var(--radius-md)",
+                      outline: "none",
+                      backgroundColor: "#fff",
+                      fontSize: "14px"
+                    }}
+                  />
+                  <select
+                    className="form-control"
+                    value={partForm.partId}
+                    onChange={(e) => setPartForm({ ...partForm, partId: e.target.value })}
+                    style={{ flex: 2, height: "42px", padding: "0 12px", border: "1.5px solid var(--border)", borderRadius: "var(--radius-md)", outline: "none", backgroundColor: "#fff" }}
+                  >
+                    <option value="">Chọn phụ tùng ({searchedParts.length} kết quả)...</option>
+                    {searchedParts.map((item) => (
+                      <option key={item.id} value={item.id} disabled={Number(item.quantity) <= 0}>
+                        {item.partName} - {formatCurrency(item.salePrice)} ({item.quantity} tồn kho)
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    className="form-control"
+                    value={partForm.quantity}
+                    onChange={(e) => setPartForm({ ...partForm, quantity: e.target.value })}
+                    style={{ width: "70px", flex: 0, height: "42px", padding: "0 10px", border: "1.5px solid var(--border)", borderRadius: "var(--radius-md)", outline: "none" }}
+                    min="1"
+                  />
+                  <button type="button" onClick={addPart} className="btn-primary" style={{ whiteSpace: "nowrap", height: "42px", padding: "0 16px" }}>
+                    + Thêm phụ tùng
+                  </button>
+                </div>
+
+                <div className="table-wrap" style={{ marginTop: 0 }}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Tên phụ tùng</th>
+                        <th style={{ textAlign: "center" }}>Số lượng</th>
+                        <th style={{ textAlign: "right" }}>Đơn giá</th>
+                        <th style={{ textAlign: "right" }}>Thành tiền</th>
+                        <th style={{ width: "80px", textAlign: "right" }}>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedParts.map((item) => (
+                        <tr key={item.id}>
+                          <td style={{ fontWeight: 500 }}>{item.partName}</td>
+                          <td style={{ textAlign: "center" }}><span className="badge info">{item.quantity}</span></td>
+                          <td style={{ textAlign: "right" }}>{formatCurrency(item.salePrice)}</td>
+                          <td style={{ textAlign: "right", fontWeight: 600 }}>{formatCurrency(item.totalPrice)}</td>
+                          <td style={{ textAlign: "right" }}>
+                            <button type="button" className="action-btn delete" onClick={() => removePart(item.id)} title="Xóa">
+                              <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2.5" fill="none"><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      {selectedParts.length === 0 && (
+                        <tr>
+                          <td colSpan="5" style={{ textAlign: "center", color: "var(--text-muted)", padding: "20px" }}>
+                            Chưa thêm phụ tùng nào.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>

@@ -34,7 +34,7 @@ function AdminLogin() {
         return;
       }
 
-      localStorage.setItem("user", JSON.stringify(user));
+      sessionStorage.setItem("user", JSON.stringify(user));
       
       if (user.role === "ADMIN" || user.role === "MANAGER") {
         navigate("/admin/dashboard");

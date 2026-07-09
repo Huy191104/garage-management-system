@@ -4,7 +4,7 @@ function Forbidden() {
   const navigate = useNavigate();
 
   const handleBack = () => {
-    const user = JSON.parse(localStorage.getItem("user") || "null");
+    const user = JSON.parse(sessionStorage.getItem("user") || "null");
     if (user) {
       const adminRoles = ["ADMIN", "MANAGER", "STAFF", "TECHNICIAN"];
       if (adminRoles.includes(user.role)) {

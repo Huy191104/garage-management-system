@@ -19,7 +19,7 @@ import ProtectedRoute from "../admin/routes/ProtectedRoute";
 
 // Root redirect logic based on user authentication and role
 const RootRedirect = () => {
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const user = JSON.parse(sessionStorage.getItem("user") || "null");
   if (user) {
     const adminRoles = ["ADMIN", "MANAGER", "STAFF", "TECHNICIAN"];
     if (adminRoles.includes(user.role)) {

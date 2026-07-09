@@ -23,11 +23,7 @@ function InvoiceList() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await invoiceService.getAll({
-        keyword: keyword || undefined,
-        page,
-        size: pageSize,
-      });
+      const res = await invoiceService.getAll();
       const data = res.data.data || [];
       setInvoices(data);
     } catch (err) {
@@ -40,12 +36,11 @@ function InvoiceList() {
 
   useEffect(() => {
     loadData();
-  }, [page]);
+  }, []);
 
-  const handleSearch = (e) => {
-    e.preventDefault();
+  const handleSearchChange = (e) => {
+    setKeyword(e.target.value);
     setPage(0);
-    loadData();
   };
 
   const openDeleteModal = (id) => {
@@ -66,6 +61,38 @@ function InvoiceList() {
       showToast("Thất bại", "Không thể xóa hóa đơn.", "error");
     } finally {
       closeDeleteModal();
+    }
+  };
+
+  const handlePaymentMethodChange = async (invoiceId, newMethod) => {
+    try {
+      const res = await invoiceService.getById(invoiceId);
+      const invoiceData = res.data.data;
+      await invoiceService.update(invoiceId, {
+        ...invoiceData,
+        paymentMethod: newMethod
+      });
+      showToast("Thành công", "Đã cập nhật phương thức thanh toán.", "success");
+      loadData();
+    } catch (err) {
+      console.error(err);
+      showToast("Thất bại", "Không thể cập nhật phương thức thanh toán.", "error");
+    }
+  };
+
+  const handleStatusChange = async (invoiceId, newStatus) => {
+    try {
+      const res = await invoiceService.getById(invoiceId);
+      const invoiceData = res.data.data;
+      await invoiceService.update(invoiceId, {
+        ...invoiceData,
+        status: newStatus
+      });
+      showToast("Thành công", "Đã cập nhật trạng thái thanh toán.", "success");
+      loadData();
+    } catch (err) {
+      console.error(err);
+      showToast("Thất bại", "Không thể cập nhật trạng thái thanh toán.", "error");
     }
   };
 
@@ -117,22 +144,83 @@ function InvoiceList() {
     {
       header: "Hình thức thanh toán",
       field: "paymentMethod",
-      render: (row) => (
-        <span className="badge info" style={{ fontWeight: 600 }}>
-          {row.paymentMethod}
-        </span>
-      ),
+      render: (row) => {
+        let badgeStyle = {
+          border: "none",
+          borderRadius: "9999px",
+          padding: "4px 10px",
+          fontSize: "11px",
+          fontWeight: 700,
+          textTransform: "uppercase",
+          outline: "none",
+          cursor: "pointer",
+          transition: "all 0.2s",
+          backgroundColor: "#e0f2fe",
+          color: "#0369a1"
+        };
+        if (row.paymentMethod === "BANK") {
+          badgeStyle.backgroundColor = "#e0e7ff";
+          badgeStyle.color = "#4338ca";
+        }
+        return (
+          <select
+            value={row.paymentMethod || "CASH"}
+            onChange={(e) => handlePaymentMethodChange(row.id, e.target.value)}
+            style={badgeStyle}
+          >
+            <option value="CASH" style={{ background: "#fff", color: "#333" }}>Tiền mặt</option>
+            <option value="BANK" style={{ background: "#fff", color: "#333" }}>Chuyển khoản</option>
+          </select>
+        );
+      },
     },
     {
       header: "Trạng thái",
       field: "status",
-      render: (row) => (
-        <span className="badge success">
-          {row.status}
-        </span>
-      ),
+      render: (row) => {
+        let badgeStyle = {
+          border: "none",
+          borderRadius: "9999px",
+          padding: "4px 10px",
+          fontSize: "11px",
+          fontWeight: 700,
+          textTransform: "uppercase",
+          outline: "none",
+          cursor: "pointer",
+          transition: "all 0.2s"
+        };
+        if (row.status === "PAID") {
+          badgeStyle.backgroundColor = "#dcfce7";
+          badgeStyle.color = "#15803d";
+        } else {
+          badgeStyle.backgroundColor = "#fee2e2";
+          badgeStyle.color = "#b91c1c";
+        }
+        return (
+          <select
+            value={row.status || "UNPAID"}
+            onChange={(e) => handleStatusChange(row.id, e.target.value)}
+            style={badgeStyle}
+          >
+            <option value="UNPAID" style={{ background: "#fff", color: "#333" }}>Chưa thanh toán</option>
+            <option value="PAID" style={{ background: "#fff", color: "#333" }}>Đã thanh toán</option>
+          </select>
+        );
+      },
     },
   ];
+
+  const filteredInvoices = keyword.trim()
+    ? invoices.filter(
+      (i) =>
+        String(i.id).includes(keyword) ||
+        String(i.repairOrderId).includes(keyword) ||
+        (i.paymentMethod && i.paymentMethod.toLowerCase().includes(keyword.toLowerCase())) ||
+        (i.status && i.status.toLowerCase().includes(keyword.toLowerCase()))
+    )
+    : invoices;
+
+  const paginatedInvoices = filteredInvoices.slice(page * pageSize, (page + 1) * pageSize);
 
   const renderActions = (row) => (
     <>
@@ -141,7 +229,7 @@ function InvoiceList() {
           <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
           <circle cx="12" cy="12" r="3" />
         </svg>
-        Chi tiết
+        Xem
       </Link>
       <button className="action-btn delete" onClick={() => openDeleteModal(row.id)} title="Xóa hóa đơn">
         <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -187,24 +275,21 @@ function InvoiceList() {
 
       {/* Search Toolbar */}
       <div className="page-toolbar">
-        <form onSubmit={handleSearch} style={{ display: "flex", gap: "0", flex: 1, maxWidth: 460 }}>
-          <div className="search-bar" style={{ flex: 1 }}>
-            <div className="search-bar-icon">
-              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </div>
-            <input
-              className="search-bar-input"
-              type="text"
-              placeholder="Tìm kiếm hóa đơn..."
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-            />
-            <button type="submit" className="search-bar-btn">Tìm kiếm</button>
+        <div className="search-bar" style={{ flex: 1, maxWidth: 460 }}>
+          <div className="search-bar-icon">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
           </div>
-        </form>
+          <input
+            className="search-bar-input"
+            type="text"
+            placeholder="Tìm kiếm hóa đơn..."
+            value={keyword}
+            onChange={handleSearchChange}
+          />
+        </div>
 
         <div
           style={{
@@ -219,22 +304,22 @@ function InvoiceList() {
             whiteSpace: "nowrap",
           }}
         >
-          {loading ? "Đang tải..." : `Tìm thấy ${invoices.length} hóa đơn`}
+          {loading ? "Đang tải..." : `Tìm thấy ${filteredInvoices.length} hóa đơn`}
         </div>
       </div>
 
       {/* Table */}
       <DataTable
         columns={columns}
-        data={invoices}
+        data={paginatedInvoices}
         loading={loading}
         actions={renderActions}
         emptyMessage="Không tìm thấy hóa đơn nào."
       />
 
       {/* Pagination */}
-      {!loading && invoices.length > 0 && (
-        <Pagination page={page} pageSize={pageSize} dataLength={invoices.length} onPageChange={setPage} />
+      {!loading && filteredInvoices.length > 0 && (
+        <Pagination page={page} pageSize={pageSize} dataLength={filteredInvoices.length} onPageChange={setPage} />
       )}
 
       {/* Confirm Modal */}

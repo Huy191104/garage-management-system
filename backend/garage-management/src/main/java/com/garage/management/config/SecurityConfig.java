@@ -63,12 +63,15 @@ public class SecurityConfig {
                                 "/api/dashboard/**"
                         ).hasAnyRole("ADMIN", "MANAGER")
 
-                        // GET Services, Categories, Brands, and Vehicles are allowed for all roles (for Repair Order forms/dropdowns)
-                        .requestMatchers(HttpMethod.GET, "/api/services/**", "/api/service-categories/**", "/api/vehicle-brands/**", "/api/vehicles/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN", "CUSTOMER")
+                        // GET Services, Categories, and Brands are public (allowed for unauthenticated users to browse landing page)
+                        .requestMatchers(HttpMethod.GET, "/api/services/**", "/api/service-categories/**", "/api/vehicle-brands/**", "/api/banners/**", "/api/promotions/**").permitAll()
 
-                        // CUSTOMER can modify their own vehicles and appointments
-                        .requestMatchers(HttpMethod.POST, "/api/vehicles/**", "/api/appointments/**").hasRole("CUSTOMER")
-                        .requestMatchers(HttpMethod.PUT, "/api/vehicles/**", "/api/appointments/**").hasRole("CUSTOMER")
+                        // GET Vehicles is allowed for all authenticated roles
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN", "CUSTOMER")
+
+                        // ADMIN, MANAGER, STAFF and CUSTOMER can modify vehicles and appointments
+                        .requestMatchers(HttpMethod.POST, "/api/vehicles/**", "/api/appointments/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "CUSTOMER")
+                        .requestMatchers(HttpMethod.PUT, "/api/vehicles/**", "/api/appointments/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "CUSTOMER")
 
                         // CUSTOMER can view invoices
                         .requestMatchers(HttpMethod.GET, "/api/invoices/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "CUSTOMER")
@@ -81,23 +84,25 @@ public class SecurityConfig {
                                 "/api/services/**",
                                 "/api/service-categories/**",
                                 "/api/invoices/**",
-                                "/api/appointments/**"
+                                "/api/appointments/**",
+                                "/api/banners/**",
+                                "/api/promotions/**"
                         ).hasAnyRole("ADMIN", "MANAGER", "STAFF")
 
-                        // GET Parts is allowed for all roles (so STAFF can load Repair Order details calling parts)
-                        .requestMatchers(HttpMethod.GET, "/api/parts/**").hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN", "CUSTOMER")
+                        // GET Parts, Repair Orders, and their sub-resources are public (allows guest repair tracking)
+                        .requestMatchers(HttpMethod.GET, "/api/parts/**", "/api/repair-orders/**", "/api/repair-order-services/**", "/api/repair-order-parts/**").permitAll()
 
                         // ADMIN & MANAGER & TECHNICIAN Roles (parts write/edit)
                         .requestMatchers(
                                 "/api/parts/**"
                         ).hasAnyRole("ADMIN", "MANAGER", "TECHNICIAN")
 
-                        // ADMIN & MANAGER & STAFF & TECHNICIAN Roles (Repair Orders and related sub-resources)
+                        // ADMIN & MANAGER & STAFF & TECHNICIAN Roles (Repair Orders modify operations)
                         .requestMatchers(
                                 "/api/repair-orders/**",
                                 "/api/repair-order-services/**",
                                 "/api/repair-order-parts/**"
-                        ).hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN", "CUSTOMER")
+                        ).hasAnyRole("ADMIN", "MANAGER", "STAFF", "TECHNICIAN")
 
                         .anyRequest().authenticated()
                 )

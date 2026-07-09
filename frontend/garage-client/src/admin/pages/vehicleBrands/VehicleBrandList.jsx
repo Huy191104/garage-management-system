@@ -19,9 +19,8 @@ function VehicleBrandList() {
   const loadBrands = async () => {
     setLoading(true);
     try {
-      const res = await vehicleBrandService.getAll({ keyword: keyword || undefined, page, size: pageSize });
-      const data = res.data.data || [];
-      setBrands(data);
+      const res = await vehicleBrandService.getAll();
+      setBrands(res.data.data || []);
     } catch (err) {
       showToast("Thất bại", "Không thể tải danh sách hãng xe.", "error");
       setBrands([]);
@@ -30,9 +29,15 @@ function VehicleBrandList() {
     }
   };
 
-  useEffect(() => { loadBrands(); }, [page]);
+  useEffect(() => {
+    loadBrands();
+  }, []);
 
-  const handleSearch = (e) => { e.preventDefault(); setPage(0); loadBrands(); };
+  const handleSearchChange = (e) => {
+    setKeyword(e.target.value);
+    setPage(0);
+  };
+
   const openDeleteModal = (id) => setDeleteModal({ isOpen: true, id });
   const closeDeleteModal = () => setDeleteModal({ isOpen: false, id: null });
 
@@ -48,14 +53,6 @@ function VehicleBrandList() {
       closeDeleteModal();
     }
   };
-
-  const brandColors = [
-    "linear-gradient(135deg,#ff6a1a,#ff8a40)",
-    "linear-gradient(135deg,#667eea,#764ba2)",
-    "linear-gradient(135deg,#f093fb,#f5576c)",
-    "linear-gradient(135deg,#4facfe,#00f2fe)",
-    "linear-gradient(135deg,#43e97b,#38f9d7)",
-  ];
 
   const columns = [
     {
@@ -79,6 +76,16 @@ function VehicleBrandList() {
         : <span className="muted" style={{ fontSize: "13px" }}>Không có mô tả</span>,
     },
   ];
+
+  const filteredBrands = keyword.trim()
+    ? brands.filter(
+        (b) =>
+          (b.name && b.name.toLowerCase().includes(keyword.toLowerCase())) ||
+          (b.description && b.description.toLowerCase().includes(keyword.toLowerCase()))
+      )
+    : brands;
+
+  const paginatedBrands = filteredBrands.slice(page * pageSize, (page + 1) * pageSize);
 
   const renderActions = (row) => (
     <>
@@ -118,24 +125,21 @@ function VehicleBrandList() {
       </div>
 
       <div className="page-toolbar">
-        <form onSubmit={handleSearch} style={{ display: "flex", flex: 1, maxWidth: 460 }}>
-          <div className="search-bar" style={{ flex: 1 }}>
-            <div className="search-bar-icon">
-              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </div>
-            <input className="search-bar-input" type="text" placeholder="Tìm kiếm theo tên hãng xe..." value={keyword} onChange={(e) => setKeyword(e.target.value)} />
-            <button type="submit" className="search-bar-btn">Tìm kiếm</button>
+        <div className="search-bar" style={{ flex: 1, maxWidth: 460 }}>
+          <div className="search-bar-icon">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           </div>
-        </form>
+          <input className="search-bar-input" type="text" placeholder="Tìm kiếm theo tên hãng xe..." value={keyword} onChange={handleSearchChange} />
+        </div>
         <div style={{ marginLeft: "auto", fontSize: "13px", color: "var(--text-muted)", background: "var(--bg-subtle)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "8px 14px", fontWeight: 500 }}>
-          {loading ? "Đang tải..." : `Tìm thấy ${brands.length} hãng xe`}
+          {loading ? "Đang tải..." : `Tìm thấy ${filteredBrands.length} hãng xe`}
         </div>
       </div>
 
-      <DataTable columns={columns} data={brands} loading={loading} actions={renderActions} emptyMessage="Chưa cấu hình hãng xe nào. Hãy thêm hãng xe đầu tiên của bạn." />
+      <DataTable columns={columns} data={paginatedBrands} loading={loading} actions={renderActions} emptyMessage="Chưa cấu hình hãng xe nào. Hãy thêm hãng xe đầu tiên của bạn." />
 
-      {!loading && brands.length > 0 && (
-        <Pagination page={page} pageSize={pageSize} dataLength={brands.length} onPageChange={setPage} />
+      {!loading && filteredBrands.length > 0 && (
+        <Pagination page={page} pageSize={pageSize} dataLength={filteredBrands.length} onPageChange={setPage} />
       )}
 
       <ConfirmModal isOpen={deleteModal.isOpen} title="Xóa hãng xe" message="Bạn có chắc chắn muốn xóa hãng xe này không? Các xe liên kết với hãng này có thể bị ảnh hưởng." confirmText="Xóa hãng xe" onConfirm={handleDeleteConfirm} onCancel={closeDeleteModal} type="danger" />

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 function Header() {
   const navigate = useNavigate();
   const location = useLocation();
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const user = JSON.parse(sessionStorage.getItem("user") || "null");
   const [scrolled, setScrolled] = useState(false);
 
   // Monitor scroll to apply premium blur effects
@@ -21,7 +21,7 @@ function Header() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("user");
+    sessionStorage.removeItem("user");
     navigate("/login");
   };
 

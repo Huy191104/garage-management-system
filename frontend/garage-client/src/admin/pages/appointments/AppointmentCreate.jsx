@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import appointmentService from "../../../shared/services/appointmentService";
 import vehicleService from "../../../shared/services/vehicleService";
 import customerService from "../../../shared/services/customerService";
+import repairServiceService from "../../../shared/services/repairServiceService";
 import FormInput from "../../../shared/components/common/FormInput";
 import SelectInput from "../../../shared/components/common/SelectInput";
 import { useToast } from "../../../shared/components/common/Toast";
@@ -11,6 +12,8 @@ function AppointmentCreate() {
   const navigate = useNavigate();
   const [vehicles, setVehicles] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [repairServices, setRepairServices] = useState([]);
+  const [selectedServices, setSelectedServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
@@ -29,15 +32,17 @@ function AppointmentCreate() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [vehicleRes, customerRes] = await Promise.all([
+      const [vehicleRes, customerRes, servicesRes] = await Promise.all([
         vehicleService.getAll({ size: 1000 }),
         customerService.getAll({ size: 1000 }),
+        repairServiceService.getAll({ size: 1000 }),
       ]);
       setVehicles(vehicleRes.data.data || []);
       setCustomers(customerRes.data.data || []);
+      setRepairServices(servicesRes.data.data || []);
     } catch (err) {
       console.error(err);
-      showToast("Lỗi", "Không thể tải danh sách phương tiện hoặc khách hàng.", "error");
+      showToast("Lỗi", "Không thể tải danh sách phương tiện, khách hàng hoặc dịch vụ.", "error");
     } finally {
       setLoading(false);
     }
@@ -76,13 +81,25 @@ function AppointmentCreate() {
     }
   };
 
+  const handleServiceToggle = (serviceName) => {
+    let updated;
+    if (selectedServices.includes(serviceName)) {
+      updated = selectedServices.filter(s => s !== serviceName);
+    } else {
+      updated = [...selectedServices, serviceName];
+    }
+    setSelectedServices(updated);
+    setForm(prev => ({ ...prev, serviceRequest: updated.join(", ") }));
+    if (errors.serviceRequest) setErrors(prev => ({ ...prev, serviceRequest: "" }));
+  };
+
   const validate = () => {
     const tempErrors = {};
     if (!form.vehicleId) tempErrors.vehicleId = "Vui lòng chọn xe đặt lịch";
     if (!form.appointmentDate) tempErrors.appointmentDate = "Thời gian hẹn là bắt buộc";
     if (!form.customerName.trim()) tempErrors.customerName = "Tên khách hàng là bắt buộc";
     if (!form.phone.trim()) tempErrors.phone = "Số điện thoại là bắt buộc";
-    if (!form.serviceRequest.trim()) tempErrors.serviceRequest = "Yêu cầu dịch vụ là bắt buộc";
+    if (!form.serviceRequest.trim()) tempErrors.serviceRequest = "Vui lòng chọn ít nhất một dịch vụ";
     setErrors(tempErrors);
     return Object.keys(tempErrors).length === 0;
   };
@@ -188,62 +205,64 @@ function AppointmentCreate() {
                 />
               </div>
 
-              <div className="form-grid-2" style={{ gap: "20px" }}>
-                <div className="field">
-                  <label htmlFor="appointmentDate">Thời gian hẹn *</label>
-                  <input
-                    id="appointmentDate"
-                    type="datetime-local"
-                    name="appointmentDate"
-                    value={form.appointmentDate}
-                    onChange={handleChange}
-                    style={{
-                      border: "1.5px solid var(--border)",
-                      borderRadius: "var(--radius-md)",
-                      padding: "10px 14px",
-                      fontSize: "14px",
-                      outline: "none",
-                      background: "var(--bg-card)",
-                      color: "var(--text-main)",
-                      transition: "all 0.2s",
-                    }}
-                  />
-                  {errors.appointmentDate && <span className="error-text" style={{ color: "var(--danger)", fontSize: "12px", marginTop: "4px" }}>{errors.appointmentDate}</span>}
-                </div>
-
-                <SelectInput
-                  label="Trạng thái"
-                  name="status"
-                  value={form.status}
+              <div className="field" style={{ maxWidth: "48%" }}>
+                <label htmlFor="appointmentDate">Thời gian hẹn *</label>
+                <input
+                  id="appointmentDate"
+                  type="datetime-local"
+                  name="appointmentDate"
+                  value={form.appointmentDate}
                   onChange={handleChange}
-                  options={statusOptions}
-                  required
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="serviceRequest">Yêu cầu dịch vụ / Triệu chứng lỗi *</label>
-                <textarea
-                  id="serviceRequest"
-                  name="serviceRequest"
-                  value={form.serviceRequest}
-                  onChange={handleChange}
-                  placeholder="Ví dụ: Thay dầu động cơ, sửa phanh kêu, bảo dưỡng định kỳ..."
-                  rows={3}
                   style={{
                     border: "1.5px solid var(--border)",
                     borderRadius: "var(--radius-md)",
                     padding: "10px 14px",
-                    fontFamily: "inherit",
                     fontSize: "14px",
                     outline: "none",
                     background: "var(--bg-card)",
                     color: "var(--text-main)",
-                    resize: "vertical",
                     transition: "all 0.2s",
+                    width: "100%"
                   }}
                 />
-                {errors.serviceRequest && <span className="error-text" style={{ color: "var(--danger)", fontSize: "12px", marginTop: "4px" }}>{errors.serviceRequest}</span>}
+                {errors.appointmentDate && <span className="error-text" style={{ color: "var(--danger)", fontSize: "12px", marginTop: "4px" }}>{errors.appointmentDate}</span>}
+              </div>
+
+              <div className="field">
+                <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-main)", display: "block", marginBottom: "8px" }}>Yêu cầu dịch vụ (Chọn từ danh sách) *</label>
+                <div style={{ 
+                  display: "grid", 
+                  gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", 
+                  gap: "10px", 
+                  maxHeight: "180px", 
+                  overflowY: "auto", 
+                  border: "1.5px solid var(--border)", 
+                  borderRadius: "var(--radius-md)", 
+                  padding: "12px", 
+                  background: "var(--bg-card)" 
+                }}>
+                  {repairServices.length === 0 ? (
+                    <span style={{ color: "var(--text-muted)", fontSize: "13px" }}>Không tìm thấy dịch vụ nào.</span>
+                  ) : (
+                    repairServices.map((s) => (
+                      <label key={s.id} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", color: "var(--text-main)", cursor: "pointer", userSelect: "none" }}>
+                        <input
+                          type="checkbox"
+                          checked={selectedServices.includes(s.serviceName)}
+                          onChange={() => handleServiceToggle(s.serviceName)}
+                          style={{ width: "16px", height: "16px", cursor: "pointer", accentColor: "var(--primary)" }}
+                        />
+                        {s.serviceName}
+                      </label>
+                    ))
+                  )}
+                </div>
+                {errors.serviceRequest && <span className="error-text" style={{ color: "var(--danger)", fontSize: "12px", marginTop: "4px", display: "block" }}>{errors.serviceRequest}</span>}
+                {form.serviceRequest && (
+                  <div style={{ marginTop: "8px", fontSize: "13px", color: "var(--text-muted)" }}>
+                    <strong>Dịch vụ đã chọn:</strong> {form.serviceRequest}
+                  </div>
+                )}
               </div>
 
               <div className="field">

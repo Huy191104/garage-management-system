@@ -22,7 +22,7 @@ function PartList() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const res = await partService.getAll({ keyword: keyword || undefined, page, size: pageSize });
+      const res = await partService.getAll();
       const data = res.data.data || [];
       setParts(data);
     } catch (err) {
@@ -33,8 +33,14 @@ function PartList() {
     }
   };
 
-  useEffect(() => { loadData(); }, [page]);
-  const handleSearch = (e) => { e.preventDefault(); setPage(0); loadData(); };
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleSearchChange = (e) => {
+    setKeyword(e.target.value);
+    setPage(0);
+  };
   const openDeleteModal = (id) => setDeleteModal({ isOpen: true, id });
   const closeDeleteModal = () => setDeleteModal({ isOpen: false, id: null });
 
@@ -48,6 +54,23 @@ function PartList() {
       showToast("Thất bại", "Không thể xóa phụ tùng. Phụ tùng có thể đang được liên kết với phiếu sửa chữa.", "error");
     } finally {
       closeDeleteModal();
+    }
+  };
+
+  const handleStatusChange = async (partId, newStatusVal) => {
+    try {
+      const res = await partService.getById(partId);
+      const partData = res.data.data;
+      await partService.update(partId, {
+        ...partData,
+        status: newStatusVal === "true",
+        vehicleBrandId: partData.vehicleBrandId || null
+      });
+      showToast("Thành công", "Đã cập nhật trạng thái bán phụ tùng.", "success");
+      loadData();
+    } catch (err) {
+      console.error(err);
+      showToast("Lỗi", "Không thể cập nhật trạng thái phụ tùng.", "error");
     }
   };
 
@@ -72,6 +95,18 @@ function PartList() {
       )
     },
     {
+      header: "Hãng xe thích hợp",
+      field: "vehicleBrandName",
+      width: "140px",
+      render: (row) => row.vehicleBrandName ? (
+        <span style={{ fontSize: "12px", padding: "3px 10px", background: "var(--primary-light)", color: "var(--primary-hover)", borderRadius: "9999px", fontWeight: 700 }}>
+          {row.vehicleBrandName}
+        </span>
+      ) : (
+        <span className="muted" style={{ fontSize: "12px" }}>Dùng chung</span>
+      ),
+    },
+    {
       header: "Phụ tùng",
       field: "partName",
       render: (row) => (
@@ -92,6 +127,11 @@ function PartList() {
       },
     },
     {
+      header: "Giá nhập",
+      field: "importPrice",
+      render: (row) => <span style={{ fontWeight: 500, color: "var(--text-secondary)" }}>{formatCurrency(row.importPrice)}</span>,
+    },
+    {
       header: "Giá bán lẻ",
       field: "salePrice",
       render: (row) => <span style={{ fontWeight: 500, color: "var(--text-secondary)" }}>{formatCurrency(row.salePrice)}</span>,
@@ -99,11 +139,48 @@ function PartList() {
     {
       header: "Trạng thái",
       field: "status",
-      render: (row) => row.status
-        ? <span style={{ display: "inline-flex", padding: "3px 10px", background: "var(--success-light)", color: "var(--success)", borderRadius: "9999px", fontWeight: 700, fontSize: "12px" }}>Đang bán</span>
-        : <span style={{ display: "inline-flex", padding: "3px 10px", background: "#f3f4f6", color: "var(--text-muted)", borderRadius: "9999px", fontWeight: 700, fontSize: "12px" }}>Ngừng bán</span>,
+      render: (row) => {
+        let badgeStyle = {
+          border: "none",
+          borderRadius: "9999px",
+          padding: "4px 10px",
+          fontSize: "11px",
+          fontWeight: 700,
+          textTransform: "uppercase",
+          outline: "none",
+          cursor: "pointer",
+          transition: "all 0.2s"
+        };
+        if (row.status) {
+          badgeStyle.backgroundColor = "var(--success-light)";
+          badgeStyle.color = "var(--success)";
+        } else {
+          badgeStyle.backgroundColor = "#f3f4f6";
+          badgeStyle.color = "var(--text-muted)";
+        }
+        return (
+          <select
+            value={String(row.status)}
+            onChange={(e) => handleStatusChange(row.id, e.target.value)}
+            style={badgeStyle}
+          >
+            <option value="true" style={{ background: "#fff", color: "#333" }}>Đang bán</option>
+            <option value="false" style={{ background: "#fff", color: "#333" }}>Ngừng bán</option>
+          </select>
+        );
+      },
     },
   ];
+
+  const filteredParts = keyword.trim()
+    ? parts.filter(
+        (p) =>
+          (p.partName && p.partName.toLowerCase().includes(keyword.toLowerCase())) ||
+          (p.description && p.description.toLowerCase().includes(keyword.toLowerCase()))
+      )
+    : parts;
+
+  const paginatedParts = filteredParts.slice(page * pageSize, (page + 1) * pageSize);
 
   const renderActions = (row) => (
     <>
@@ -139,22 +216,19 @@ function PartList() {
       </div>
 
       <div className="page-toolbar">
-        <form onSubmit={handleSearch} style={{ display: "flex", flex: 1, maxWidth: 460 }}>
-          <div className="search-bar" style={{ flex: 1 }}>
-            <div className="search-bar-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
-            <input className="search-bar-input" type="text" placeholder="Tìm kiếm theo tên phụ tùng..." value={keyword} onChange={(e) => setKeyword(e.target.value)} />
-            <button type="submit" className="search-bar-btn">Tìm kiếm</button>
-          </div>
-        </form>
+        <div className="search-bar" style={{ flex: 1, maxWidth: 460 }}>
+          <div className="search-bar-icon"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+          <input className="search-bar-input" type="text" placeholder="Tìm kiếm theo tên phụ tùng..." value={keyword} onChange={handleSearchChange} />
+        </div>
         <div style={{ marginLeft: "auto", fontSize: "13px", color: "var(--text-muted)", background: "var(--bg-subtle)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "8px 14px", fontWeight: 500 }}>
-          {loading ? "Đang tải..." : `Tìm thấy ${parts.length} phụ tùng`}
+          {loading ? "Đang tải..." : `Tìm thấy ${filteredParts.length} phụ tùng`}
         </div>
       </div>
 
-      <DataTable columns={columns} data={parts} loading={loading} actions={renderActions} emptyMessage="Không tìm thấy phụ tùng nào trong kho." />
+      <DataTable columns={columns} data={paginatedParts} loading={loading} actions={renderActions} emptyMessage="Không tìm thấy phụ tùng nào trong kho." />
 
-      {!loading && parts.length > 0 && (
-        <Pagination page={page} pageSize={pageSize} dataLength={parts.length} onPageChange={setPage} />
+      {!loading && filteredParts.length > 0 && (
+        <Pagination page={page} pageSize={pageSize} dataLength={filteredParts.length} onPageChange={setPage} />
       )}
 
       <ConfirmModal isOpen={deleteModal.isOpen} title="Xóa phụ tùng" message="Bạn có chắc chắn muốn xóa phụ tùng này khỏi kho không? Điều này có thể ảnh hưởng đến các phiếu sửa chữa liên quan." confirmText="Xóa phụ tùng" onConfirm={handleDeleteConfirm} onCancel={closeDeleteModal} type="danger" />

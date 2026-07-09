@@ -10,7 +10,7 @@ function Invoice() {
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   const { showToast } = useToast();
-  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const user = JSON.parse(sessionStorage.getItem("user") || "null");
 
   const loadInvoiceDetail = async (invoiceId) => {
     setLoadingDetail(true);

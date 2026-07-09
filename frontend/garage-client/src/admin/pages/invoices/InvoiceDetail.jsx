@@ -102,7 +102,7 @@ function InvoiceDetail() {
         </div>
         <div className="detail-hero-info">
           <div className="detail-hero-name">Hóa đơn thanh toán #{invoice.id}</div>
-          <div className="detail-hero-sub">Tham chiếu sửa chữa: <strong style={{ color: "var(--text-main)" }}>Phiếu sửa chữa #{invoice.repairOrderId}</strong></div>
+          <div className="detail-hero-sub">Tham chiếu sửa chữa: <Link to={`/admin/repair-orders/detail/${invoice.repairOrderId}`} style={{ color: "var(--primary)", fontWeight: 700, textDecoration: "none" }}>Phiếu sửa chữa #{invoice.repairOrderId}</Link></div>
         </div>
         <div style={{ display: "flex", gap: "10px", flexShrink: 0 }}>
           <button className="btn-secondary" onClick={() => navigate("/admin/invoices")}>
@@ -133,7 +133,10 @@ function InvoiceDetail() {
           <div className="detail-item">
             <div className="detail-label">Mã phiếu sửa chữa</div>
             <div className="detail-value" style={{ fontWeight: 600 }}>
-              Phiếu sửa chữa #{invoice.repairOrderId}
+              <Link to={`/admin/repair-orders/detail/${invoice.repairOrderId}`} style={{ color: "var(--primary)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+                Phiếu sửa chữa #{invoice.repairOrderId}
+              </Link>
             </div>
           </div>
 

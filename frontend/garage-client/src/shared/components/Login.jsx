@@ -26,7 +26,7 @@ function Login() {
       });
 
       const user = response.data.data;
-      localStorage.setItem("user", JSON.stringify(user));
+      sessionStorage.setItem("user", JSON.stringify(user));
       
       const adminRoles = ["ADMIN", "MANAGER", "STAFF", "TECHNICIAN"];
       if (adminRoles.includes(user.role)) {
@@ -158,22 +158,22 @@ function Login() {
 
       <style>{`
         .login-container {
-          min-height: calc(100vh - var(--header-height, 70px) - 80px);
+          min-height: 100vh;
           display: flex;
           align-items: center;
           justify-content: center;
           padding: 40px 20px;
-          background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+          background: radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%);
         }
         .login-card-wrapper {
-          background: rgba(30, 41, 59, 0.7);
-          backdrop-filter: blur(12px);
-          border: 1px solid rgba(255, 106, 26, 0.15);
+          background: rgba(15, 23, 42, 0.75);
+          backdrop-filter: blur(16px);
+          border: 1px solid rgba(99, 102, 241, 0.2);
           border-radius: var(--radius-xl, 12px);
           padding: 40px;
           width: 100%;
           max-width: 420px;
-          box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3);
+          box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5), 0 0 40px rgba(99, 102, 241, 0.1);
           color: #fff;
           font-family: 'Inter', sans-serif;
         }
@@ -186,7 +186,7 @@ function Login() {
           align-items: center;
           justify-content: center;
           gap: 10px;
-          color: var(--primary, #ff6a1a);
+          color: #818cf8;
           margin-bottom: 10px;
         }
         .login-logo-text {
@@ -195,7 +195,7 @@ function Login() {
           color: #fff;
         }
         .login-subtitle {
-          color: #cbd5e1;
+          color: #94a3b8;
           font-size: 14px;
         }
         .login-error-alert {
@@ -223,7 +223,7 @@ function Login() {
         .login-field label {
           font-size: 13px;
           font-weight: 600;
-          color: #e2e8f0;
+          color: #cbd5e1;
         }
         .input-group {
           position: relative;
@@ -233,15 +233,15 @@ function Login() {
         .input-icon {
           position: absolute;
           left: 14px;
-          color: #94a3b8;
+          color: #64748b;
           display: flex;
           align-items: center;
         }
         .input-group input {
           width: 100%;
           padding: 12px 14px 12px 42px;
-          background: rgba(15, 23, 42, 0.5);
-          border: 1px solid rgba(255, 255, 255, 0.1);
+          background: rgba(9, 13, 22, 0.6);
+          border: 1px solid rgba(255, 255, 255, 0.08);
           border-radius: var(--radius-md, 8px);
           color: #fff;
           font-size: 14px;
@@ -249,22 +249,23 @@ function Login() {
           transition: all 0.2s;
         }
         .input-group input:focus {
-          border-color: var(--primary, #ff6a1a);
-          box-shadow: 0 0 0 2px rgba(255, 106, 26, 0.2);
+          border-color: #6366f1;
+          box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+          background: rgba(9, 13, 22, 0.8);
         }
         .password-toggle-btn {
           position: absolute;
           right: 14px;
           background: transparent;
           border: none;
-          color: #94a3b8;
+          color: #64748b;
           cursor: pointer;
           display: flex;
           align-items: center;
           padding: 0;
         }
         .login-submit-btn {
-          background: var(--primary, #ff6a1a);
+          background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
           color: #fff;
           border: none;
           padding: 12px;
@@ -277,13 +278,16 @@ function Login() {
           justify-content: center;
           gap: 8px;
           transition: all 0.2s;
+          box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
         }
         .login-submit-btn:hover {
-          background: var(--primary-hover, #e25a0f);
+          background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+          box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
         }
         .login-submit-btn:disabled {
-          background: #9a3412;
+          background: #312e81;
           cursor: not-allowed;
+          box-shadow: none;
         }
         .login-spinner {
           width: 20px;
@@ -297,10 +301,10 @@ function Login() {
           margin-top: 24px;
           text-align: center;
           font-size: 13.5px;
-          color: #cbd5e1;
+          color: #94a3b8;
         }
         .register-link {
-          color: var(--primary, #ff6a1a);
+          color: #818cf8;
           text-decoration: none;
           font-weight: 600;
         }
