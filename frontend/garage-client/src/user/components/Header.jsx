@@ -73,7 +73,7 @@ function Header() {
         list.push({
           id: welcomeId,
           title: "Ưu đãi thành viên mới 🎁",
-          message: "Chào mừng bạn đến với Garage GMS! Hãy sử dụng các mã giảm giá ở mục khuyến mãi khi thanh toán dịch vụ. ",
+          message: "Chào mừng bạn đến với Garage GMS! Hãy sử dụng các mã giảm giá ở mục khuyến mãi khi thanh toán dịch vụ.",
           time: new Date().toISOString(),
           read: userSettings.readIds.includes(welcomeId),
           type: "promotion",
@@ -279,9 +279,9 @@ function Header() {
           <button onClick={() => handleHashLink("promotions")} className="nav-item btn-link-nav">
             Khuyến mãi
           </button>
-          <NavLink to="/news" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+          <button onClick={() => handleHashLink("news")} className="nav-item btn-link-nav">
             Tin tức
-          </NavLink>
+          </button>
           <NavLink to="/contact" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
             Liên hệ
           </NavLink>
