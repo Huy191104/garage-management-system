@@ -10,4 +10,6 @@ public class InvoiceRequest {
     private String paymentMethod;
 
     private String status;
+
+    private String discountCode;
 }

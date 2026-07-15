@@ -47,6 +47,13 @@ function Login() {
   return (
     <div className="login-container">
       <div className="login-card-wrapper">
+        <Link to="/home" className="login-back-home">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: "6px" }}>
+            <line x1="19" y1="12" x2="5" y2="12" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+          Quay lại trang chủ
+        </Link>
         <div className="login-card-header">
           <div className="login-logo-container">
             <svg viewBox="0 0 24 24" width="32" height="32" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -321,6 +328,18 @@ function Login() {
           0%, 100% { transform: translateX(0); }
           25% { transform: translateX(-6px); }
           75% { transform: translateX(6px); }
+        }
+        .login-back-home {
+          display: inline-flex;
+          align-items: center;
+          color: #94a3b8;
+          font-size: 13px;
+          text-decoration: none;
+          transition: all 0.2s ease;
+          margin-bottom: 20px;
+        }
+        .login-back-home:hover {
+          color: #3b82f6;
         }
       `}</style>
     </div>

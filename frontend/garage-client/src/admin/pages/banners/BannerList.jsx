@@ -55,6 +55,20 @@ function BannerList() {
     }
   };
 
+  const handleToggleStatus = async (row) => {
+    try {
+      const newStatus = row.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+      await bannerService.update(row.id, {
+        ...row,
+        status: newStatus
+      });
+      showToast("Thành công", `Đã chuyển trạng thái banner sang ${newStatus === "ACTIVE" ? "Đang hiển thị" : "Ẩn"}.`, "success");
+      loadBanners();
+    } catch (err) {
+      showToast("Thất bại", "Không thể cập nhật trạng thái banner.", "error");
+    }
+  };
+
   const columns = [
     {
       header: "#",
@@ -97,12 +111,50 @@ function BannerList() {
     {
       header: "Trạng thái",
       field: "status",
-      width: "120px",
-      render: (row) => (
-        <span className={`badge ${row.status === "ACTIVE" ? "success" : "danger"}`}>
-          {row.status === "ACTIVE" ? "Đang hiển thị" : "Ẩn"}
-        </span>
-      ),
+      width: "140px",
+      render: (row) => {
+        const isActive = row.status === "ACTIVE";
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <button
+              onClick={() => handleToggleStatus(row)}
+              style={{
+                width: "44px",
+                height: "22px",
+                borderRadius: "11px",
+                background: isActive ? "var(--success, #10b981)" : "rgba(255, 255, 255, 0.12)",
+                border: "1px solid var(--border)",
+                cursor: "pointer",
+                padding: "3px",
+                position: "relative",
+                display: "flex",
+                alignItems: "center",
+                transition: "all 0.25s ease",
+                outline: "none",
+                boxShadow: isActive ? "0 0 8px rgba(16, 185, 129, 0.3)" : "none"
+              }}
+              title={isActive ? "Đang hiển thị - Click để ẩn" : "Đang ẩn - Click để hiển thị"}
+            >
+              <span
+                style={{
+                  width: "14px",
+                  height: "14px",
+                  borderRadius: "50%",
+                  background: "#ffffff",
+                  position: "absolute",
+                  left: "3px",
+                  transform: isActive ? "translateX(22px)" : "translateX(0)",
+                  transition: "transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+                  boxShadow: "0 1px 3px rgba(0,0,0,0.3)"
+                }}
+              />
+            </button>
+            <span style={{ fontSize: "13px", fontWeight: 600, color: isActive ? "var(--success, #10b981)" : "var(--text-muted)" }}>
+              {isActive ? "Hiển thị" : "Ẩn"}
+            </span>
+          </div>
+        );
+      },
     },
   ];
 

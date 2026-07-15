@@ -55,6 +55,20 @@ function PromotionList() {
     }
   };
 
+  const handleToggleStatus = async (row) => {
+    try {
+      const newStatus = row.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+      await promotionService.update(row.id, {
+        ...row,
+        status: newStatus
+      });
+      showToast("Thành công", `Đã chuyển trạng thái khuyến mãi sang ${newStatus === "ACTIVE" ? "Kích hoạt" : "Tạm ngưng"}.`, "success");
+      loadPromotions();
+    } catch (err) {
+      showToast("Thất bại", "Không thể cập nhật trạng thái khuyến mãi.", "error");
+    }
+  };
+
   const formatDate = (dateStr) => {
     if (!dateStr) return "-";
     const date = new Date(dateStr);
@@ -103,6 +117,16 @@ function PromotionList() {
       ),
     },
     {
+      header: "Mã giảm giá",
+      field: "code",
+      width: "110px",
+      render: (row) => (
+        <span style={{ fontFamily: "monospace", fontWeight: 700, background: "var(--bg-subtle)", border: "1px solid var(--border)", padding: "3px 8px", borderRadius: "4px", fontSize: "12px", color: "var(--text-main)" }}>
+          {row.code || "-"}
+        </span>
+      ),
+    },
+    {
       header: "Thời gian áp dụng",
       field: "startDate",
       render: (row) => (
@@ -114,27 +138,49 @@ function PromotionList() {
     {
       header: "Trạng thái",
       field: "status",
-      width: "120px",
+      width: "140px",
       render: (row) => {
-        const today = new Date().toISOString().split("T")[0];
-        let isExpired = row.endDate < today;
-        let isFuture = row.startDate > today;
-        
-        let badgeClass = "success";
-        let text = "Đang áp dụng";
-        
-        if (row.status === "INACTIVE") {
-          badgeClass = "danger";
-          text = "Tạm ngưng";
-        } else if (isExpired) {
-          badgeClass = "warning";
-          text = "Hết hạn";
-        } else if (isFuture) {
-          badgeClass = "info";
-          text = "Sắp diễn ra";
-        }
-
-        return <span className={`badge ${badgeClass}`}>{text}</span>;
+        const isActive = row.status === "ACTIVE";
+        return (
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <button
+              onClick={() => handleToggleStatus(row)}
+              style={{
+                width: "44px",
+                height: "22px",
+                borderRadius: "11px",
+                background: isActive ? "var(--success, #10b981)" : "rgba(255, 255, 255, 0.12)",
+                border: "1px solid var(--border)",
+                cursor: "pointer",
+                padding: "3px",
+                position: "relative",
+                display: "flex",
+                alignItems: "center",
+                transition: "all 0.25s ease",
+                outline: "none",
+                boxShadow: isActive ? "0 0 8px rgba(16, 185, 129, 0.3)" : "none"
+              }}
+              title={isActive ? "Đang kích hoạt - Click để tạm ngưng" : "Đang tạm ngưng - Click để kích hoạt"}
+            >
+              <span
+                style={{
+                  width: "14px",
+                  height: "14px",
+                  borderRadius: "50%",
+                  background: "#ffffff",
+                  position: "absolute",
+                  left: "3px",
+                  transform: isActive ? "translateX(22px)" : "translateX(0)",
+                  transition: "transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
+                  boxShadow: "0 1px 3px rgba(0,0,0,0.3)"
+                }}
+              />
+            </button>
+            <span style={{ fontSize: "13px", fontWeight: 600, color: isActive ? "var(--success, #10b981)" : "var(--text-muted)" }}>
+              {isActive ? "Kích hoạt" : "Tạm ngưng"}
+            </span>
+          </div>
+        );
       },
     },
   ];

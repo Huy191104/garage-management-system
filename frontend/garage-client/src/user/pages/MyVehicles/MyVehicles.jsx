@@ -174,10 +174,6 @@ function MyVehicles() {
                   <label>Năm sản xuất</label>
                   <input type="number" name="year" value={form.year} onChange={handleInputChange} />
                 </div>
-                <div className="field" style={{ gridColumn: "1 / -1" }}>
-                  <label>Số khung (Chassis Number - Tùy chọn)</label>
-                  <input type="text" name="chassisNumber" value={form.chassisNumber} onChange={handleInputChange} placeholder="Nhập số khung" />
-                </div>
               </div>
               <button type="submit" className="btn-save-vehicle" disabled={submitting}>
                 {submitting ? "Đang xử lý..." : "Lưu phương tiện"}

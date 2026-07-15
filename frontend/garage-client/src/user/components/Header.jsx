@@ -1,11 +1,156 @@
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
+import appointmentService from "../../shared/services/appointmentService";
+import repairOrderService from "../../shared/services/repairOrderService";
+import vehicleService from "../../shared/services/vehicleService";
+import invoiceService from "../../shared/services/invoiceService";
 
 function Header() {
   const navigate = useNavigate();
   const location = useLocation();
   const user = JSON.parse(sessionStorage.getItem("user") || "null");
   const [scrolled, setScrolled] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [notiOpen, setNotiOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+
+  // Load and generate notifications
+  const loadNotifications = async () => {
+    if (!user) {
+      setNotifications([
+        {
+          id: "guest_welcome",
+          title: "Chào mừng bạn đến với GMS! 🚗",
+          message: "Đăng nhập ngay để dễ dàng đặt lịch và theo dõi tiến độ sửa chữa xe trực tuyến nhé.",
+          time: new Date().toISOString(),
+          read: false,
+          type: "info",
+          link: "/login"
+        }
+      ]);
+      return;
+    }
+
+    try {
+      const userSettings = JSON.parse(localStorage.getItem(`gms_noti_settings_${user.id}`) || '{"readIds":[],"deletedIds":[]}');
+
+      // Fetch user data
+      const [appRes, ordersRes, invoicesRes, vehicleRes] = await Promise.all([
+        appointmentService.getAll().catch(() => ({ data: { data: [] } })),
+        repairOrderService.getAll({ size: 100 }).catch(() => ({ data: { data: [] } })),
+        invoiceService.getAll().catch(() => ({ data: { data: [] } })),
+        vehicleService.getAll().catch(() => ({ data: { data: [] } }))
+      ]);
+
+      const allAppointments = appRes?.data?.data || [];
+      const allOrders = ordersRes?.data?.data || [];
+      const allInvoices = invoicesRes?.data?.data || [];
+      const allVehicles = vehicleRes?.data?.data || [];
+
+      // Filter vehicles owned by customer
+      const myVehicles = user.customerId ? allVehicles.filter(v => v.customerId === user.customerId) : [];
+      const myVehicleIds = myVehicles.map(v => v.id);
+
+      // Filter appointments
+      const myAppointments = allAppointments.filter(app =>
+        myVehicleIds.includes(app.vehicleId) ||
+        (user.phone && app.phone === user.phone) ||
+        (user.fullName && app.customerName === user.fullName)
+      );
+
+      // Filter orders
+      const myOrders = allOrders.filter(o => myVehicleIds.includes(o.vehicleId));
+      const myOrdersWithInvoices = myOrders.map(order => {
+        const inv = allInvoices.find(invoice => Number(invoice.repairOrderId) === Number(order.id));
+        return { ...order, invoice: inv };
+      });
+
+      const list = [];
+
+      // 1. Welcome Promo Notification
+      const welcomeId = "promo_welcome";
+      if (!userSettings.deletedIds.includes(welcomeId)) {
+        list.push({
+          id: welcomeId,
+          title: "Ưu đãi thành viên mới 🎁",
+          message: "Chào mừng bạn đến với Garage GMS! Hãy sử dụng các mã giảm giá ở mục khuyến mãi khi thanh toán dịch vụ. ",
+          time: new Date().toISOString(),
+          read: userSettings.readIds.includes(welcomeId),
+          type: "promotion",
+          link: "/home#promotions"
+        });
+      }
+
+      // 2. Add appointments notifications
+      myAppointments.forEach(app => {
+        const notiId = `appt_${app.id}_${app.status}`;
+        if (!userSettings.deletedIds.includes(notiId)) {
+          let msg = "";
+          let title = "Lịch hẹn sửa chữa 📅";
+          if (app.status === "CONFIRMED" || app.status === "APPROVED" || app.status === "XAC_NHAN" || app.status === "Hoàn thành") {
+            msg = `Lịch hẹn sửa xe lúc ${new Date(app.appointmentDate).toLocaleString("vi-VN")} của bạn đã được xác nhận.`;
+          } else if (app.status === "PENDING" || app.status === "CHO_DUYET" || app.status === "Chờ xác nhận") {
+            msg = `Yêu cầu đặt lịch hẹn lúc ${new Date(app.appointmentDate).toLocaleString("vi-VN")} đang chờ duyệt.`;
+          } else if (app.status === "CANCELLED" || app.status === "HUY" || app.status === "Hủy") {
+            msg = `Lịch hẹn sửa xe lúc ${new Date(app.appointmentDate).toLocaleString("vi-VN")} đã bị hủy.`;
+          } else {
+            msg = `Lịch hẹn lúc ${new Date(app.appointmentDate).toLocaleString("vi-VN")} có trạng thái: ${app.status}.`;
+          }
+
+          list.push({
+            id: notiId,
+            title,
+            message: msg,
+            time: app.createdAt || new Date().toISOString(),
+            read: userSettings.readIds.includes(notiId),
+            type: "appointment",
+            link: `/appointment-tracking?phone=${encodeURIComponent(app.phone)}&key=${encodeURIComponent(app.id)}`
+          });
+        }
+      });
+
+      // 3. Add repair orders notifications
+      myOrdersWithInvoices.forEach(order => {
+        const notiId = `repair_${order.id}_${order.status}_${order.invoice?.status}`;
+        if (!userSettings.deletedIds.includes(notiId)) {
+          let msg = "";
+          let title = "Tiến độ sửa chữa 🚗";
+          let type = "repair";
+
+          if (order.status === "CHO_THANH_TOAN" || (order.invoice && order.invoice.status === "UNPAID")) {
+            title = "Hóa đơn cần thanh toán 💳";
+            msg = `Xe [${order.licensePlate}] đã sửa xong. Vui lòng thanh toán hóa đơn giá trị ${Number(order.invoice?.totalAmount || 0).toLocaleString("vi-VN")}đ.`;
+            type = "invoice";
+          } else if (order.status === "DANG_SUA_CHUA" || order.status === "Đang sửa chữa") {
+            msg = `Xe [${order.licensePlate}] đang được tiến hành sửa chữa tại garage GMS.`;
+          } else if (order.status === "HOAN_THANH" || order.status === "Hoàn thành") {
+            msg = `Xe [${order.licensePlate}] đã hoàn thành sửa chữa & bàn giao thành công.`;
+          } else {
+            msg = `Phiếu sửa xe [${order.licensePlate}] có trạng thái mới: ${order.status}.`;
+          }
+
+          list.push({
+            id: notiId,
+            title,
+            message: msg,
+            time: order.updatedAt || order.createdAt || new Date().toISOString(),
+            read: userSettings.readIds.includes(notiId),
+            type,
+            link: `/repair-tracking?plate=${order.licensePlate || ""}`
+          });
+        }
+      });
+
+      list.sort((a, b) => new Date(b.time) - new Date(a.time));
+      setNotifications(list);
+    } catch (err) {
+      console.error("Error loading notifications:", err);
+    }
+  };
+
+  useEffect(() => {
+    loadNotifications();
+  }, [user?.id]);
 
   // Monitor scroll to apply premium blur effects
   useEffect(() => {
@@ -19,6 +164,66 @@ function Header() {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // Monitor clicks outside to close dropdowns
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (!e.target.closest(".user-profile-dropdown-container")) {
+        setDropdownOpen(false);
+      }
+      if (!e.target.closest(".header-notification-container")) {
+        setNotiOpen(false);
+      }
+    };
+    document.addEventListener("click", handleOutsideClick);
+    return () => document.removeEventListener("click", handleOutsideClick);
+  }, []);
+
+  const handleNotiToggle = () => {
+    setNotiOpen(!notiOpen);
+    setDropdownOpen(false);
+    if (!notiOpen) {
+      loadNotifications();
+    }
+  };
+
+  const markAllAsRead = () => {
+    if (!user) return;
+    const userSettings = JSON.parse(localStorage.getItem(`gms_noti_settings_${user.id}`) || '{"readIds":[],"deletedIds":[]}');
+    notifications.forEach(noti => {
+      if (!userSettings.readIds.includes(noti.id)) {
+        userSettings.readIds.push(noti.id);
+      }
+    });
+    localStorage.setItem(`gms_noti_settings_${user.id}`, JSON.stringify(userSettings));
+    setNotifications(prev => prev.map(noti => ({ ...noti, read: true })));
+  };
+
+  const clearAllNotifications = () => {
+    if (!user) return;
+    const userSettings = JSON.parse(localStorage.getItem(`gms_noti_settings_${user.id}`) || '{"readIds":[],"deletedIds":[]}');
+    notifications.forEach(noti => {
+      if (!userSettings.deletedIds.includes(noti.id)) {
+        userSettings.deletedIds.push(noti.id);
+      }
+    });
+    localStorage.setItem(`gms_noti_settings_${user.id}`, JSON.stringify(userSettings));
+    setNotifications([]);
+  };
+
+  const handleNotificationClick = (noti) => {
+    if (user) {
+      const userSettings = JSON.parse(localStorage.getItem(`gms_noti_settings_${user.id}`) || '{"readIds":[],"deletedIds":[]}');
+      if (!userSettings.readIds.includes(noti.id)) {
+        userSettings.readIds.push(noti.id);
+        localStorage.setItem(`gms_noti_settings_${user.id}`, JSON.stringify(userSettings));
+      }
+    }
+    setNotiOpen(false);
+    navigate(noti.link);
+  };
+
+  const unreadCount = notifications.filter(n => !n.read).length;
 
   const handleLogout = () => {
     sessionStorage.removeItem("user");
@@ -67,18 +272,19 @@ function Header() {
           <NavLink to="/booking" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
             Đặt lịch
           </NavLink>
-          <button onClick={() => handleHashLink("pricing")} className="nav-item btn-link-nav">
-            Bảng giá
-          </button>
+          <NavLink to="/supported-brands" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
+            Hãng xe
+          </NavLink>
+
           <button onClick={() => handleHashLink("promotions")} className="nav-item btn-link-nav">
             Khuyến mãi
           </button>
-          <button onClick={() => handleHashLink("news")} className="nav-item btn-link-nav">
+          <NavLink to="/news" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
             Tin tức
-          </button>
-          <button onClick={() => handleHashLink("contact")} className="nav-item btn-link-nav">
+          </NavLink>
+          <NavLink to="/contact" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
             Liên hệ
-          </button>
+          </NavLink>
         </nav>
 
         {/* Header Actions */}
@@ -95,32 +301,184 @@ function Header() {
           </div>
 
           {/* Notification bell */}
-          <div className="header-notification">
-            <svg className="bell-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-            </svg>
-            <span className="notification-badge">3</span>
+          <div className="header-notification-container">
+            <button
+              className={`header-notification-btn ${notiOpen ? "active" : ""}`}
+              onClick={handleNotiToggle}
+              title="Thông báo"
+            >
+              <svg className="bell-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              {unreadCount > 0 && (
+                <span className="notification-badge">{unreadCount}</span>
+              )}
+            </button>
+
+            {notiOpen && (
+              <div className="notification-dropdown-menu">
+                <div className="noti-dropdown-header">
+                  <span className="noti-header-title">Thông báo</span>
+                  {notifications.length > 0 && user && (
+                    <button className="btn-mark-all-read" onClick={markAllAsRead}>
+                      Đánh dấu đã đọc
+                    </button>
+                  )}
+                </div>
+
+                <div className="noti-dropdown-list">
+                  {notifications.length === 0 ? (
+                    <div className="noti-empty-state">
+                      <svg className="empty-bell-icon" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.5">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                      </svg>
+                      <p className="empty-text">Hộp thư trống</p>
+                    </div>
+                  ) : (
+                    notifications.map(noti => (
+                      <div
+                        key={noti.id}
+                        className={`noti-item ${noti.read ? "read" : "unread"}`}
+                        onClick={() => handleNotificationClick(noti)}
+                      >
+                        <div className="noti-item-dot-wrapper">
+                          {!noti.read && <span className="noti-unread-dot"></span>}
+                        </div>
+                        <div className="noti-item-content">
+                          <div className="noti-item-title-row">
+                            <span className="noti-item-title">{noti.title}</span>
+                            <span className="noti-item-time">
+                              {new Date(noti.time).toLocaleDateString("vi-VN", { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                          <p className="noti-item-msg">{noti.message}</p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {notifications.length > 0 && user && (
+                  <div className="noti-dropdown-footer">
+                    <button className="btn-clear-all-noti" onClick={clearAllNotifications}>
+                      Xóa tất cả thông báo
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* User Section */}
+          {/* Vehicle Registration Button - Always visible, links to register or login */}
+          <Link to={user ? "/profile?tab=vehicles&action=register" : "/login"} className="btn-register-vehicle-header">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2.5" fill="none">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Đăng ký xe
+          </Link>
+
+          {/* User Section with Dropdown */}
           {user ? (
-            <div className="user-info-wrapper">
-              {hasAdminAccess && (
-                <Link to="/admin/dashboard" className="btn-admin-portal">
-                  <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" strokeWidth="2.5" fill="none">
-                    <rect x="3" y="3" width="7" height="9" />
-                    <rect x="14" y="3" width="7" height="5" />
-                    <rect x="14" y="12" width="7" height="9" />
-                    <rect x="3" y="16" width="7" height="5" />
-                  </svg>
-                  Quản trị
-                </Link>
-              )}
-              <span className="welcome-name">Chào, {user.fullName || user.username}</span>
-              <button onClick={handleLogout} className="btn-logout-client">
-                Đăng xuất
+            <div className="user-profile-dropdown-container">
+              <button
+                className="user-profile-trigger-btn"
+                onClick={() => setDropdownOpen(!dropdownOpen)}
+                aria-haspopup="true"
+                aria-expanded={dropdownOpen}
+              >
+                <div className="user-avatar-circle">
+                  {(user.fullName || user.username).split(" ").filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase()}
+                </div>
+                <span className="welcome-name">{user.fullName || user.username}</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2.5" fill="none" className={`dropdown-chevron-icon ${dropdownOpen ? "open" : ""}`}>
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
               </button>
+
+              {dropdownOpen && (
+                <div className="user-profile-dropdown-menu">
+                  <div className="dropdown-user-header">
+                    <div className="dropdown-user-name">{user.fullName || user.username}</div>
+                    <div className="dropdown-user-email">{user.email || `@${user.username}`}</div>
+                  </div>
+
+                  <div className="dropdown-menu-divider"></div>
+
+                  <Link
+                    to="/profile?tab=info"
+                    className="dropdown-menu-item"
+                    onClick={() => setDropdownOpen(false)}
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                    Hồ sơ cá nhân
+                  </Link>
+
+                  <Link
+                    to="/profile?tab=vehicles"
+                    className="dropdown-menu-item"
+                    onClick={() => setDropdownOpen(false)}
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none"><rect x="1" y="3" width="15" height="13" rx="2" /><polygon points="16 8 20 8 23 11 23 16 16 16 16 8" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" /></svg>
+                    Xe của tôi
+                  </Link>
+
+                  <Link
+                    to="/appointment-tracking"
+                    className="dropdown-menu-item"
+                    onClick={() => setDropdownOpen(false)}
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></svg>
+                    Lịch hẹn của tôi
+                  </Link>
+
+                  <Link
+                    to="/profile?tab=repair"
+                    className="dropdown-menu-item"
+                    onClick={() => setDropdownOpen(false)}
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
+                    Lịch sử sửa chữa
+                  </Link>
+
+                  <Link
+                    to="/profile?tab=password"
+                    className="dropdown-menu-item"
+                    onClick={() => setDropdownOpen(false)}
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+                    Đổi mật khẩu
+                  </Link>
+
+                  {hasAdminAccess && (
+                    <>
+                      <div className="dropdown-menu-divider"></div>
+                      <Link
+                        to="/admin/dashboard"
+                        className="dropdown-menu-item admin-item"
+                        onClick={() => setDropdownOpen(false)}
+                      >
+                        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none"><rect x="3" y="3" width="7" height="9" /><rect x="14" y="3" width="7" height="5" /><rect x="14" y="12" width="7" height="9" /><rect x="3" y="16" width="7" height="5" /></svg>
+                        Trang quản trị
+                      </Link>
+                    </>
+                  )}
+
+                  <div className="dropdown-menu-divider"></div>
+
+                  <button
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      handleLogout();
+                    }}
+                    className="dropdown-menu-item logout-item"
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" strokeWidth="2" fill="none"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                    Đăng xuất
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <Link to="/login" className="btn-login-client">
@@ -153,7 +511,7 @@ function Header() {
           box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
         }
         .header-container {
-          max-width: 1200px;
+          max-width: 1300px;
           margin: 0 auto;
           height: 72px;
           display: flex;
@@ -201,6 +559,8 @@ function Header() {
           display: flex;
           align-items: center;
           gap: 4px;
+          flex-wrap: nowrap;
+          flex-shrink: 0;
         }
         .nav-item {
           text-decoration: none;
@@ -240,7 +600,8 @@ function Header() {
         .header-actions {
           display: flex;
           align-items: center;
-          gap: 20px;
+          gap: 12px;
+          flex-shrink: 0;
         }
         .header-hotline {
           display: flex;
@@ -248,6 +609,11 @@ function Header() {
           gap: 8px;
           padding-right: 16px;
           border-right: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        @media (max-width: 1200px) {
+          .header-hotline {
+            display: none;
+          }
         }
         .phone-icon {
           color: var(--primary);
@@ -275,21 +641,33 @@ function Header() {
           font-weight: 700;
           color: var(--primary);
         }
-        .header-notification {
+        .header-notification-container {
           position: relative;
-          cursor: pointer;
-          color: #b3bac5;
-          transition: var(--transition);
+          display: inline-block;
+          font-family: inherit;
+        }
+        .header-notification-btn {
+          background: transparent;
+          border: none;
           display: flex;
           align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          color: #b3bac5;
+          transition: all 0.2s ease;
+          padding: 8px;
+          border-radius: 50%;
+          outline: none;
+          position: relative;
         }
-        .header-notification:hover {
+        .header-notification-btn:hover, .header-notification-btn.active {
           color: #fff;
+          background: rgba(255, 255, 255, 0.05);
         }
         .notification-badge {
           position: absolute;
-          top: -6px;
-          right: -6px;
+          top: 0px;
+          right: 0px;
           background: var(--primary);
           color: #fff;
           font-size: 9px;
@@ -303,15 +681,186 @@ function Header() {
           border: 1.5px solid #0f1115;
           box-shadow: 0 0 4px var(--primary);
         }
+        .notification-dropdown-menu {
+          position: absolute;
+          top: calc(100% + 10px);
+          right: 0;
+          width: 320px;
+          background: rgba(17, 20, 26, 0.95);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: var(--radius-lg, 12px);
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+          z-index: 1010;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          animation: slide-up 0.2s ease;
+        }
+        .noti-dropdown-header {
+          padding: 12px 16px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .noti-header-title {
+          font-size: 14px;
+          font-weight: 700;
+          color: #fff;
+        }
+        .btn-mark-all-read {
+          background: transparent;
+          border: none;
+          color: var(--primary);
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          padding: 2px 4px;
+          transition: all 0.2s ease;
+        }
+        .btn-mark-all-read:hover {
+          text-decoration: underline;
+          opacity: 0.9;
+        }
+        .noti-dropdown-list {
+          max-height: 350px;
+          overflow-y: auto;
+        }
+        .noti-dropdown-list::-webkit-scrollbar {
+          width: 5px;
+        }
+        .noti-dropdown-list::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .noti-dropdown-list::-webkit-scrollbar-thumb {
+          background: rgba(255, 255, 255, 0.1);
+          border-radius: 4px;
+        }
+        .noti-dropdown-list::-webkit-scrollbar-thumb:hover {
+          background: rgba(255, 255, 255, 0.2);
+        }
+        .noti-empty-state {
+          padding: 40px 20px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          color: #64748b;
+        }
+        .empty-bell-icon {
+          color: rgba(255, 255, 255, 0.15);
+          animation: swing 2s infinite ease-in-out;
+        }
+        @keyframes swing {
+          0% { transform: rotate(0deg); }
+          10% { transform: rotate(15deg); }
+          20% { transform: rotate(-10deg); }
+          30% { transform: rotate(5deg); }
+          40% { transform: rotate(-5deg); }
+          50% { transform: rotate(0deg); }
+          100% { transform: rotate(0deg); }
+        }
+        .empty-text {
+          font-size: 13px;
+          font-weight: 500;
+        }
+        .noti-item {
+          padding: 12px 16px;
+          display: flex;
+          gap: 10px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+          text-align: left;
+        }
+        .noti-item:last-child {
+          border-bottom: none;
+        }
+        .noti-item:hover {
+          background: rgba(255, 106, 26, 0.06);
+        }
+        .noti-item.unread {
+          background: rgba(255, 106, 26, 0.02);
+        }
+        .noti-item-dot-wrapper {
+          width: 8px;
+          display: flex;
+          align-items: flex-start;
+          padding-top: 4px;
+        }
+        .noti-unread-dot {
+          width: 6px;
+          height: 6px;
+          background: var(--primary);
+          border-radius: 50%;
+          box-shadow: 0 0 6px var(--primary);
+        }
+        .noti-item-content {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .noti-item-title-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .noti-item-title {
+          font-size: 13px;
+          font-weight: 700;
+          color: #fff;
+        }
+        .noti-item-time {
+          font-size: 10px;
+          color: #64748b;
+          white-space: nowrap;
+        }
+        .noti-item-msg {
+          font-size: 12px;
+          color: #94a3b8;
+          line-height: 1.4;
+          margin: 0;
+        }
+        .noti-dropdown-footer {
+          padding: 8px 16px;
+          border-top: 1px solid rgba(255, 255, 255, 0.06);
+          display: flex;
+          justify-content: center;
+          background: rgba(0, 0, 0, 0.1);
+        }
+        .btn-clear-all-noti {
+          background: transparent;
+          border: none;
+          color: #f87171;
+          font-size: 11px;
+          font-weight: 600;
+          cursor: pointer;
+          padding: 4px;
+          transition: all 0.2s ease;
+        }
+        .btn-clear-all-noti:hover {
+          text-decoration: underline;
+          opacity: 0.9;
+        }
         .user-info-wrapper {
           display: flex;
           align-items: center;
-          gap: 15px;
+          gap: 10px;
+          flex-shrink: 0;
         }
         .welcome-name {
           font-size: 13px;
           color: #e2e8f0;
           font-weight: 600;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+          overflow: hidden;
+          max-width: 110px;
         }
         .btn-admin-portal {
           display: flex;
@@ -373,6 +922,156 @@ function Header() {
           .header-nav {
             display: none; /* simple hidden nav for simplicity in mockup layout */
           }
+        }
+
+        .user-profile-dropdown-container {
+          position: relative;
+          display: inline-block;
+          font-family: inherit;
+        }
+        .user-profile-trigger-btn {
+          background: transparent;
+          border: none;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          cursor: pointer;
+          padding: 4px 8px;
+          border-radius: 40px;
+          transition: all 0.2s ease;
+          color: #fff;
+          outline: none;
+        }
+        .user-profile-trigger-btn:hover {
+          background: rgba(255, 255, 255, 0.05);
+        }
+        .user-avatar-circle {
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #ff6a1a 0%, #e25a0f 100%);
+          color: #fff;
+          font-size: 13px;
+          font-weight: 800;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 2px 8px rgba(255, 106, 26, 0.3);
+          flex-shrink: 0;
+        }
+        .dropdown-chevron-icon {
+          color: #8c96a3;
+          transition: transform 0.2s ease;
+          flex-shrink: 0;
+        }
+        .dropdown-chevron-icon.open {
+          transform: rotate(180deg);
+        }
+        .user-profile-dropdown-menu {
+          position: absolute;
+          top: calc(100% + 10px);
+          right: 0;
+          width: 220px;
+          background: #11141a;
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          border-radius: var(--radius-lg);
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+          z-index: 1010;
+          padding: 8px 0;
+          animation: slide-up 0.2s ease;
+        }
+        @keyframes slide-up {
+          from {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        .dropdown-user-header {
+          padding: 10px 16px;
+          text-align: left;
+        }
+        .dropdown-user-name {
+          font-size: 13.5px;
+          font-weight: 700;
+          color: #fff;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+          overflow: hidden;
+        }
+        .dropdown-user-email {
+          font-size: 11px;
+          color: #8c96a3;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+          overflow: hidden;
+          margin-top: 2px;
+        }
+        .dropdown-menu-divider {
+          height: 1px;
+          background: rgba(255, 255, 255, 0.06);
+          margin: 6px 0;
+        }
+        .dropdown-menu-item {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          width: 100%;
+          padding: 10px 16px;
+          background: transparent;
+          border: none;
+          color: #cbd5e1;
+          font-size: 13px;
+          font-weight: 600;
+          text-decoration: none;
+          text-align: left;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          box-sizing: border-box;
+        }
+        .dropdown-menu-item:hover {
+          background: rgba(255, 106, 26, 0.08);
+          color: var(--primary);
+        }
+        .dropdown-menu-item.admin-item {
+          color: #ffb74d;
+        }
+        .dropdown-menu-item.admin-item:hover {
+          background: rgba(255, 183, 77, 0.08);
+          color: #ffb74d;
+        }
+        .dropdown-menu-item.logout-item {
+          color: #f87171;
+        }
+        .dropdown-menu-item.logout-item:hover {
+          background: rgba(248, 113, 113, 0.08);
+          color: #f87171;
+        }
+
+        .btn-register-vehicle-header {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 8px 14px;
+          border-radius: var(--radius-md, 8px);
+          font-size: 12.5px;
+          font-weight: 700;
+          color: #fff;
+          background: rgba(255, 106, 26, 0.1);
+          border: 1px solid rgba(255, 106, 26, 0.4);
+          text-decoration: none;
+          transition: all 0.2s ease;
+          cursor: pointer;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .btn-register-vehicle-header:hover {
+          background: var(--primary);
+          border-color: var(--primary);
+          box-shadow: 0 4px 12px rgba(255, 106, 26, 0.2);
         }
       `}</style>
     </header>

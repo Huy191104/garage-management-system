@@ -20,6 +20,9 @@ public class UserRequest {
     @NotBlank(message = "Email is required")
     private String email;
 
-    @NotNull(message = "Role ID is required")
     private Long roleId;
+
+    private String phone;
+
+    private String address;
 }

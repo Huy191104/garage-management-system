@@ -19,7 +19,7 @@ function BannerCreate() {
     buttonText: "Đặt lịch ngay",
     buttonLink: "/booking",
     sortOrder: 0,
-    status: "ACTIVE"
+    status: "INACTIVE"
   });
 
   const handleChange = (e) => {
@@ -70,10 +70,6 @@ function BannerCreate() {
     }
   };
 
-  const statusOptions = [
-    { value: "ACTIVE", label: "Đang hiển thị (Kích hoạt)" },
-    { value: "INACTIVE", label: "Ẩn (Tạm ngưng)" }
-  ];
 
   return (
     <div>
@@ -132,7 +128,6 @@ function BannerCreate() {
               <FormInput label="Đường dẫn liên kết của nút (tùy chọn)" name="buttonLink" value={form.buttonLink} onChange={handleChange} placeholder="Ví dụ: /booking" />
 
               <FormInput label="Thứ tự hiển thị (Slide số mấy)" type="number" name="sortOrder" value={form.sortOrder} onChange={handleChange} placeholder="Ví dụ: 0, 1, 2" />
-              <SelectInput label="Trạng thái" name="status" value={form.status} onChange={handleChange} options={statusOptions} />
             </div>
           </div>
 

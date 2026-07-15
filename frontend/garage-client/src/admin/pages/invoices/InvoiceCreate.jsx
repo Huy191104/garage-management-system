@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import invoiceService from "../../../shared/services/invoiceService";
 import repairOrderService from "../../../shared/services/repairOrderService";
+import promotionService from "../../../shared/services/promotionService";
 import SelectInput from "../../../shared/components/common/SelectInput";
 import { useToast } from "../../../shared/components/common/Toast";
 
 function InvoiceCreate() {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
+  const [promotions, setPromotions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
@@ -17,11 +19,22 @@ function InvoiceCreate() {
     repairOrderId: "",
     paymentMethod: "CASH",
     status: "UNPAID",
+    discountCode: "",
   });
 
   useEffect(() => {
     loadOrders();
+    loadPromotions();
   }, []);
+
+  const loadPromotions = async () => {
+    try {
+      const res = await promotionService.getActive();
+      setPromotions(res.data.data || []);
+    } catch (err) {
+      console.error("Không thể tải danh sách khuyến mãi", err);
+    }
+  };
 
   const loadOrders = async () => {
     setLoading(true);
@@ -92,12 +105,18 @@ function InvoiceCreate() {
   const paymentOptions = [
     { value: "CASH", label: "Tiền mặt" },
     { value: "BANK", label: "Chuyển khoản" },
+    { value: "VNPAY", label: "Cổng VNPAY" },
   ];
 
   const statusOptions = [
     { value: "UNPAID", label: "Chưa thanh toán" },
     { value: "PAID", label: "Đã thanh toán" },
   ];
+
+  const promotionOptions = promotions.map((item) => ({
+    value: item.code,
+    label: `${item.title} (Mã: ${item.code} - Giảm ${Number(item.discountPercentage)}%)`,
+  }));
 
   if (loading) {
     return (
@@ -170,6 +189,15 @@ function InvoiceCreate() {
                 error={errors.status}
                 required
                 placeholder="Chọn trạng thái"
+              />
+
+              <SelectInput
+                label="Chương trình khuyến mãi (Áp dụng giảm giá)"
+                name="discountCode"
+                value={form.discountCode}
+                onChange={change}
+                options={promotionOptions}
+                placeholder="Chọn chương trình khuyến mãi (Không bắt buộc)"
               />
             </div>
           </div>

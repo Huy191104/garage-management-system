@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import repairOrderService from "../../../shared/services/repairOrderService";
-import vehicleService from "../../../shared/services/vehicleService";
 import DataTable from "../../../shared/components/common/DataTable";
 import ConfirmModal from "../../../shared/components/common/ConfirmModal";
 import Pagination from "../../../shared/components/common/Pagination";
@@ -9,7 +8,6 @@ import { useToast } from "../../../shared/components/common/Toast";
 
 function RepairOrderList() {
   const [orders, setOrders] = useState([]);
-  const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(0);
@@ -21,13 +19,9 @@ function RepairOrderList() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [orderRes, vehicleRes] = await Promise.all([
-        repairOrderService.getAll(),
-        vehicleService.getAll({ size: 1000 })
-      ]);
-      const data = orderRes.data.data || [];
+      const res = await repairOrderService.getAll();
+      const data = res.data.data || [];
       setOrders(data);
-      setVehicles(vehicleRes.data.data || []);
     } catch (err) {
       showToast("Thất bại", "Không thể tải danh sách phiếu sửa chữa.", "error");
       setOrders([]);
@@ -43,22 +37,6 @@ function RepairOrderList() {
   const handleSearchChange = (e) => {
     setKeyword(e.target.value);
     setPage(0);
-  };
-
-  const handleStatusChange = async (orderId, newStatus) => {
-    try {
-      const res = await repairOrderService.getById(orderId);
-      const orderData = res.data.data;
-      await repairOrderService.update(orderId, {
-        ...orderData,
-        status: newStatus
-      });
-      showToast("Thành công", "Đã cập nhật trạng thái phiếu sửa chữa.", "success");
-      loadData();
-    } catch (err) {
-      console.error(err);
-      showToast("Thất bại", "Không thể cập nhật trạng thái phiếu sửa chữa.", "error");
-    }
   };
 
   const openDeleteModal = (id) => {
@@ -87,34 +65,50 @@ function RepairOrderList() {
     return new Date(date).toLocaleString("vi-VN");
   };
 
+  const handleStatusChange = async (orderId, newStatus) => {
+    try {
+      const res = await repairOrderService.getById(orderId);
+      const orderData = res.data.data;
+      await repairOrderService.update(orderId, {
+        vehicleId: orderData.vehicleId,
+        staffId: orderData.staffId,
+        createdDate: orderData.createdDate,
+        expectedDate: orderData.expectedDate,
+        status: newStatus,
+        note: orderData.note || ""
+      });
+      showToast("Thành công", "Đã cập nhật trạng thái phiếu sửa chữa.", "success");
+      loadData();
+    } catch (err) {
+      console.error(err);
+      showToast("Thất bại", "Không thể cập nhật trạng thái phiếu sửa chữa.", "error");
+    }
+  };
+
   const columns = [
     { header: "Mã phiếu", field: "id", width: "100px" },
     {
       header: "Xe sửa chữa",
       field: "licensePlate",
       render: (row) => {
-        const vehicle = vehicles.find((v) => v.id === row.vehicleId || v.licensePlate === row.licensePlate);
-        const vehicleInfo = vehicle ? `${vehicle.brandName} ${vehicle.model}` : "Chưa xác định";
+        const vehicleInfo = row.brandName && row.model ? `${row.brandName} ${row.model}` : "Chưa xác định";
         return (
           <div>
             <div style={{ fontWeight: 600, color: "var(--text-main)" }}>{vehicleInfo}</div>
             <div style={{ fontSize: "12px", color: "var(--text-muted)", fontFamily: "monospace" }}>{row.licensePlate}</div>
           </div>
         );
-      },
+      }
     },
     {
       header: "Khách hàng",
       field: "customerName",
-      render: (row) => {
-        const vehicle = vehicles.find((v) => v.id === row.vehicleId || v.licensePlate === row.licensePlate);
-        return (
-          <div>
-            <div style={{ fontWeight: 500, color: "var(--text-main)" }}>{vehicle ? vehicle.customerName : "—"}</div>
-            <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>{vehicle ? vehicle.phone : "—"}</div>
-          </div>
-        );
-      },
+      render: (row) => (
+        <div>
+          <div style={{ fontWeight: 500, color: "var(--text-main)" }}>{row.customerName || "Khách vãng lai"}</div>
+          {row.customerPhone && <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>{row.customerPhone}</div>}
+        </div>
+      )
     },
     { header: "Kỹ thuật viên", field: "staffName", render: (row) => row.staffName || <span className="muted">Chưa phân công</span> },
     { header: "Ngày tạo", field: "createdDate", render: (row) => formatDate(row.createdDate) },
@@ -126,7 +120,7 @@ function RepairOrderList() {
         let badgeStyle = {
           border: "none",
           borderRadius: "9999px",
-          padding: "4px 10px",
+          padding: "4px 12px",
           fontSize: "11px",
           fontWeight: 700,
           textTransform: "uppercase",
@@ -134,17 +128,16 @@ function RepairOrderList() {
           cursor: "pointer",
           transition: "all 0.2s"
         };
-        if (row.status === "COMPLETED" || row.status === "DONE") {
+        if (row.status === "DONE") {
           badgeStyle.backgroundColor = "#dcfce7";
           badgeStyle.color = "#15803d";
         } else if (row.status === "PROCESSING") {
           badgeStyle.backgroundColor = "#fef3c7";
-          badgeStyle.color = "#b45309";
+          badgeStyle.color = "#92400e";
         } else {
           badgeStyle.backgroundColor = "#e0f2fe";
           badgeStyle.color = "#0369a1";
         }
-        
         return (
           <select
             value={row.status || "PENDING"}
@@ -153,7 +146,7 @@ function RepairOrderList() {
           >
             <option value="PENDING" style={{ background: "#fff", color: "#333" }}>Chờ xử lý</option>
             <option value="PROCESSING" style={{ background: "#fff", color: "#333" }}>Đang sửa chữa</option>
-            <option value="COMPLETED" style={{ background: "#fff", color: "#333" }}>Hoàn thành</option>
+            <option value="DONE" style={{ background: "#fff", color: "#333" }}>Hoàn thành</option>
           </select>
         );
       },
@@ -173,7 +166,7 @@ function RepairOrderList() {
 
   const renderActions = (row) => (
     <>
-      <Link className="action-btn view" to={`/admin/repair-orders/detail/${row.id}`} title="Chi tiết" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+      <Link className="action-btn" to={`/admin/repair-orders/detail/${row.id}`} title="Chi tiết" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
         <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
         Xem
       </Link>

@@ -115,6 +115,17 @@ public class UserController {
 
 
 
+    @PutMapping("/{id}/change-password")
+    public ApiResponse<Void> changePassword(
+            @PathVariable Long id,
+            @RequestBody ChangePasswordRequest request) {
+        userService.changePassword(id, request);
+        return ApiResponse.<Void>builder()
+                .success(true)
+                .message("Thay đổi mật khẩu thành công")
+                .build();
+    }
+
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(
             @PathVariable Long id) {

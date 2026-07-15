@@ -45,9 +45,15 @@ function VehicleBrandDetail() {
 
       {/* Hero */}
       <div className="detail-hero">
-        <div className="detail-avatar" style={{ background: "linear-gradient(135deg,var(--primary),#ff8a40)", borderRadius: "var(--radius-lg)", fontSize: "28px" }}>
-          {(brand.name || "?").charAt(0).toUpperCase()}
-        </div>
+        {brand.imageUrl ? (
+          <div className="detail-avatar" style={{ background: "#fff", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", display: "flex", alignItems: "center", justifyContent: "center", padding: "4px" }}>
+            <img src={brand.imageUrl} alt={brand.name} style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "var(--radius-lg)" }} />
+          </div>
+        ) : (
+          <div className="detail-avatar" style={{ background: "linear-gradient(135deg,var(--primary),#ff8a40)", borderRadius: "var(--radius-lg)", fontSize: "28px" }}>
+            {(brand.name || "?").charAt(0).toUpperCase()}
+          </div>
+        )}
         <div className="detail-hero-info">
           <div className="detail-hero-name">{brand.name}</div>
           <div className="detail-hero-sub">Mã hãng xe #{brand.id}</div>
@@ -78,6 +84,10 @@ function VehicleBrandDetail() {
           <div className="detail-item">
             <div className="detail-label">Tên hãng xe</div>
             <div className="detail-value highlight">{brand.name}</div>
+          </div>
+          <div className="detail-item" style={{ gridColumn: "1 / -1" }}>
+            <div className="detail-label">Đường dẫn hình ảnh (URL)</div>
+            <div className="detail-value" style={{ wordBreak: "break-all" }}>{brand.imageUrl || "Chưa cung cấp hình ảnh"}</div>
           </div>
         </div>
       </div>

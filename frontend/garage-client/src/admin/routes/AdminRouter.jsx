@@ -62,6 +62,14 @@ import PromotionList from "../pages/promotions/PromotionList";
 import PromotionCreate from "../pages/promotions/PromotionCreate";
 import PromotionEdit from "../pages/promotions/PromotionEdit";
 
+import NewsCategoryList from "../pages/newsCategories/NewsCategoryList";
+import NewsCategoryCreate from "../pages/newsCategories/NewsCategoryCreate";
+import NewsCategoryEdit from "../pages/newsCategories/NewsCategoryEdit";
+
+import NewsList from "../pages/news/NewsList";
+import NewsCreate from "../pages/news/NewsCreate";
+import NewsEdit from "../pages/news/NewsEdit";
+
 function AdminRouter() {
   return (
     <Routes>
@@ -76,6 +84,14 @@ function AdminRouter() {
       <Route path="promotions" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><PromotionList /></RoleRoute>} />
       <Route path="promotions/create" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><PromotionCreate /></RoleRoute>} />
       <Route path="promotions/edit/:id" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><PromotionEdit /></RoleRoute>} />
+
+      <Route path="news" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><NewsList /></RoleRoute>} />
+      <Route path="news/create" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><NewsCreate /></RoleRoute>} />
+      <Route path="news/edit/:id" element={<RoleRoute roles={["ADMIN","MANAGER","STAFF"]}><NewsEdit /></RoleRoute>} />
+
+      <Route path="news-categories" element={<RoleRoute roles={["ADMIN","MANAGER"]}><NewsCategoryList /></RoleRoute>} />
+      <Route path="news-categories/create" element={<RoleRoute roles={["ADMIN","MANAGER"]}><NewsCategoryCreate /></RoleRoute>} />
+      <Route path="news-categories/edit/:id" element={<RoleRoute roles={["ADMIN","MANAGER"]}><NewsCategoryEdit /></RoleRoute>} />
 
       <Route path="roles" element={<RoleRoute roles={["ADMIN"]}><RoleList /></RoleRoute>}/>
       <Route path="roles/create" element={<RoleRoute roles={["ADMIN"]}><RoleCreate /></RoleRoute>} />

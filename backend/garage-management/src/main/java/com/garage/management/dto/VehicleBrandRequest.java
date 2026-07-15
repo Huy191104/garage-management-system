@@ -10,4 +10,6 @@ public class VehicleBrandRequest {
     private String name;
 
     private String description;
+
+    private String imageUrl;
 }

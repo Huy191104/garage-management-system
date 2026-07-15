@@ -7,4 +7,5 @@ public interface InvoiceRepository
         extends JpaRepository<Invoice, Long> {
 
     boolean existsByRepairOrderId(Long repairOrderId);
+    java.util.Optional<Invoice> findByRepairOrderId(Long repairOrderId);
 }

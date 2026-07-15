@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import vehicleBrandService from "../../../shared/services/vehicleBrandService";
+import partService from "../../../shared/services/partService";
 import FormInput from "../../../shared/components/common/FormInput";
 import { useToast } from "../../../shared/components/common/Toast";
 
@@ -9,11 +10,23 @@ function VehicleBrandCreate() {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
   const { showToast } = useToast();
-  const [form, setForm] = useState({ name: "", description: "" });
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [form, setForm] = useState({ name: "", description: "", imageUrl: "" });
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
     if (errors[e.target.name]) setErrors((prev) => ({ ...prev, [e.target.name]: "" }));
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setSelectedFile(file);
+      setImagePreview(URL.createObjectURL(file));
+      setForm((prev) => ({ ...prev, imageUrl: `assets/images/${file.name}` }));
+      if (errors.imageUrl) setErrors((prev) => ({ ...prev, imageUrl: "" }));
+    }
   };
 
   const validate = () => {
@@ -28,11 +41,20 @@ function VehicleBrandCreate() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      await vehicleBrandService.create(form);
+      let finalImageUrl = form.imageUrl;
+      if (selectedFile) {
+        const uploadRes = await partService.uploadImage(selectedFile);
+        if (uploadRes.data && uploadRes.data.success) {
+          finalImageUrl = "/" + uploadRes.data.data;
+        } else {
+          throw new Error(uploadRes.data?.message || "Lỗi tải ảnh lên");
+        }
+      }
+      await vehicleBrandService.create({ ...form, imageUrl: finalImageUrl });
       showToast("Thành công", "Đã cấu hình hãng xe thành công.", "success");
       navigate("/admin/vehicle-brands");
     } catch (err) {
-      showToast("Lỗi", err.response?.data?.message || "Không thể lưu cấu hình hãng xe.", "error");
+      showToast("Lỗi", err.message || err.response?.data?.message || "Không thể lưu cấu hình hãng xe.", "error");
     } finally {
       setSubmitting(false);
     }
@@ -61,6 +83,34 @@ function VehicleBrandCreate() {
           <div className="form-card-body">
             <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
               <FormInput label="Tên hãng xe" name="name" value={form.name} onChange={handleChange} error={errors.name} required placeholder="Ví dụ: Toyota, Honda, Hyundai, BMW" />
+              
+              <div className="field">
+                <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-main)", display: "block", marginBottom: "8px" }}>Hình ảnh logo hãng xe</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    padding: "8px 10px",
+                    border: "1.5px solid var(--border)",
+                    borderRadius: "var(--radius-md)",
+                    backgroundColor: "#fff",
+                    outline: "none"
+                  }}
+                />
+                {errors.imageUrl && <span className="field-error" style={{ color: "var(--danger)", fontSize: "12px", marginTop: "4px", display: "block" }}>{errors.imageUrl}</span>}
+                {imagePreview && (
+                  <div style={{ marginTop: "12px" }}>
+                    <span style={{ fontSize: "12px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>Xem trước logo:</span>
+                    <div style={{ maxWidth: "120px", maxHeight: "120px", borderRadius: "var(--radius-md)", overflow: "hidden", border: "1.5px dashed var(--border)", background: "var(--bg-subtle)", display: "flex", alignItems: "center", justifyContent: "center", padding: "4px" }}>
+                      <img src={imagePreview} alt="Preview" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="field">
                 <label htmlFor="description">Mô tả hãng xe</label>
                 <textarea id="description" name="description" value={form.description} onChange={handleChange} placeholder="Nhập mô tả chi tiết về hãng xe (nếu có)..." rows={4} style={{ border: "1.5px solid var(--border)", borderRadius: "var(--radius-md)", padding: "10px 14px", fontFamily: "inherit", fontSize: "14px", outline: "none", resize: "vertical", transition: "all 0.2s" }} />

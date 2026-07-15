@@ -161,6 +161,9 @@ function InvoiceList() {
         if (row.paymentMethod === "BANK") {
           badgeStyle.backgroundColor = "#e0e7ff";
           badgeStyle.color = "#4338ca";
+        } else if (row.paymentMethod === "VNPAY") {
+          badgeStyle.backgroundColor = "#ffebee";
+          badgeStyle.color = "#ef4444";
         }
         return (
           <select
@@ -170,6 +173,7 @@ function InvoiceList() {
           >
             <option value="CASH" style={{ background: "#fff", color: "#333" }}>Tiền mặt</option>
             <option value="BANK" style={{ background: "#fff", color: "#333" }}>Chuyển khoản</option>
+            <option value="VNPAY" style={{ background: "#fff", color: "#333" }}>Cổng VNPAY</option>
           </select>
         );
       },

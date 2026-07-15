@@ -25,6 +25,11 @@ public class CustomerService {
     // CREATE
     public CustomerResponse create(CustomerRequest request) {
 
+        java.util.Optional<Customer> existing = customerRepository.findByPhone(request.getPhone());
+        if (existing.isPresent()) {
+            return mapToResponse(existing.get());
+        }
+
         Customer customer = Customer.builder()
                 .fullName(request.getFullName())
                 .phone(request.getPhone())

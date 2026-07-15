@@ -42,6 +42,7 @@ function InvoiceDetail() {
     switch (method) {
       case "CASH": return "Tiền mặt";
       case "BANK": return "Chuyển khoản";
+      case "VNPAY": return "Cổng VNPAY";
       default: return method;
     }
   };
@@ -148,6 +149,20 @@ function InvoiceDetail() {
           <div className="detail-item">
             <div className="detail-label">Chi phí phụ tùng thay thế</div>
             <div className="detail-value" style={{ fontWeight: 500, color: "var(--text-main)" }}>{formatCurrency(invoice.partAmount)}</div>
+          </div>
+
+          <div className="detail-item">
+            <div className="detail-label">Mã giảm giá áp dụng</div>
+            <div className="detail-value" style={{ fontWeight: 600, color: "var(--primary)", fontFamily: "monospace" }}>
+              {invoice.discountCode ? invoice.discountCode : "Không áp dụng"}
+            </div>
+          </div>
+
+          <div className="detail-item">
+            <div className="detail-label">Số tiền được giảm chiết khấu</div>
+            <div className="detail-value" style={{ fontWeight: 500, color: "var(--danger)" }}>
+              {invoice.discountAmount && invoice.discountAmount > 0 ? `-${formatCurrency(invoice.discountAmount)}` : "0 ₫"}
+            </div>
           </div>
 
           <div className="detail-item">

@@ -6,17 +6,28 @@ const axiosClient = axios.create({
     baseURL: "http://localhost:8080/api",
 
     headers:{
-        "Content-Type":"application/json"
+        "Content-Type":"application/json",
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        "Pragma": "no-cache",
+        "Expires": "0"
     }
 
 });
 
-// Add a request interceptor to attach JWT token
+// Add a request interceptor to attach JWT token and prevent GET caching
 axiosClient.interceptors.request.use(
     (config) => {
         const user = JSON.parse(sessionStorage.getItem("user") || "null");
         if (user && user.token) {
             config.headers["Authorization"] = `Bearer ${user.token}`;
+        }
+        
+        // Ngăn chặn trình duyệt lưu cache cho các yêu cầu GET
+        if (config.method === "get") {
+            config.params = {
+                ...config.params,
+                _t: Date.now()
+            };
         }
         return config;
     },

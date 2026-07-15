@@ -24,6 +24,7 @@ public class VehicleBrandService {
         VehicleBrand brand = VehicleBrand.builder()
                 .name(request.getName())
                 .description(request.getDescription())
+                .imageUrl(request.getImageUrl())
                 .build();
 
         brand = vehicleBrandRepository.save(brand);
@@ -58,6 +59,7 @@ public class VehicleBrandService {
 
         brand.setName(request.getName());
         brand.setDescription(request.getDescription());
+        brand.setImageUrl(request.getImageUrl());
 
         vehicleBrandRepository.save(brand);
 
@@ -81,6 +83,7 @@ public class VehicleBrandService {
                 .id(brand.getId())
                 .name(brand.getName())
                 .description(brand.getDescription())
+                .imageUrl(brand.getImageUrl())
                 .build();
     }
 }

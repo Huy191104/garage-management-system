@@ -20,6 +20,10 @@ const repairOrderService = {
 
     remove(id) {
         return axiosClient.delete(`/repair-orders/${id}`);
+    },
+
+    sendCreatedEmail(id) {
+        return axiosClient.post(`/repair-orders/${id}/send-created-email`);
     }
 
 };

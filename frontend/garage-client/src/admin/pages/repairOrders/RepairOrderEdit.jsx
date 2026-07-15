@@ -7,6 +7,7 @@ import repairService from "../../../shared/services/repairServiceService";
 import partService from "../../../shared/services/partService";
 import vehicleService from "../../../shared/services/vehicleService";
 import userService from "../../../shared/services/userService";
+import appointmentService from "../../../shared/services/appointmentService";
 import FormInput from "../../../shared/components/common/FormInput";
 import SelectInput from "../../../shared/components/common/SelectInput";
 import ConfirmModal from "../../../shared/components/common/ConfirmModal";
@@ -35,11 +36,24 @@ function RepairOrderEdit() {
   const { showToast } = useToast();
   
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, type: "", id: null });
+  const [allAppointments, setAllAppointments] = useState([]);
+  const [appointmentServiceHint, setAppointmentServiceHint] = useState("");
+  const [syncingServices, setSyncingServices] = useState(false);
+
+  const getLocalDateTimeString = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
 
   const [form, setForm] = useState({
     vehicleId: "",
     staffId: "",
-    createdDate: "",
+    createdDate: getLocalDateTimeString(),
     expectedDate: "",
     status: "",
     note: "",
@@ -59,14 +73,15 @@ function RepairOrderEdit() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [orderRes, vehicleRes, userRes, serviceRes, partRes, servicesList, partsList] = await Promise.all([
+      const [orderRes, vehicleRes, userRes, serviceRes, partRes, servicesList, partsList, appointmentRes] = await Promise.all([
         repairOrderService.getById(id),
         vehicleService.getAll(),
         userService.getAll(),
         repairOrderServiceDetailService.getAll(),
         repairOrderPartService.getAll(),
         repairService.getAll(),
-        partService.getAll()
+        partService.getAll(),
+        appointmentService.getAll().catch(() => ({ data: { data: [] } }))
       ]);
 
       const orderData = orderRes.data.data;
@@ -80,7 +95,7 @@ function RepairOrderEdit() {
       setForm({
         vehicleId: orderData.vehicleId || "",
         staffId: orderData.staffId || "",
-        createdDate: formatDateTimeLocal(orderData.createdDate),
+        createdDate: formatDateTimeLocal(orderData.createdDate || new Date()),
         expectedDate: formatDateTimeLocal(orderData.expectedDate),
         status: orderData.status || "",
         note: ""
@@ -92,6 +107,7 @@ function RepairOrderEdit() {
       setParts((partRes.data.data || []).filter((item) => item.repairOrderId == id));
       setAllServices(servicesList.data.data || []);
       setAllParts(partsList.data.data || []);
+      setAllAppointments(appointmentRes.data.data || []);
     } catch (err) {
       showToast("Lỗi", "Không thể tải thông tin chi tiết phiếu sửa chữa.", "error");
     } finally {
@@ -106,6 +122,74 @@ function RepairOrderEdit() {
     });
     if (errors[e.target.name]) {
       setErrors((prev) => ({ ...prev, [e.target.name]: "" }));
+    }
+  };
+
+  // Sync helper: match serviceRequest names against allServices
+  const getMatchedServicesFromAppointment = (vehicleId) => {
+    const vehicleAppointments = allAppointments
+      .filter(app =>
+        String(app.vehicleId) === String(vehicleId) &&
+        (app.status === "CONFIRMED" || app.status === "CHECKED_IN")
+      )
+      .sort((a, b) => new Date(b.appointmentDate) - new Date(a.appointmentDate));
+
+    if (vehicleAppointments.length === 0) return null;
+
+    const latestAppointment = vehicleAppointments[0];
+    const rawServiceRequest = latestAppointment.serviceRequest || "";
+    if (!rawServiceRequest.trim()) return null;
+
+    const requestedNames = rawServiceRequest.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+    const matched = [];
+    for (const name of requestedNames) {
+      const found = allServices.find(s =>
+        s.serviceName.toLowerCase().includes(name) || name.includes(s.serviceName.toLowerCase())
+      );
+      if (found && !matched.some(m => m.id === found.id)) {
+        matched.push(found);
+      }
+    }
+    return { appointment: latestAppointment, matched, rawServiceRequest };
+  };
+
+  // For Edit page: sync matched services to backend
+  const syncFromAppointment = async () => {
+    if (!form.vehicleId) {
+      showToast("Cảnh báo", "Vui lòng chọn xe trước.", "warning");
+      return;
+    }
+    const result = getMatchedServicesFromAppointment(form.vehicleId);
+    if (!result || result.matched.length === 0) {
+      showToast("Thông báo", "Không tìm thấy lịch hẹn đã xác nhận cho xe này hoặc không khớp dịch vụ nào.", "info");
+      return;
+    }
+
+    setSyncingServices(true);
+    try {
+      let addedCount = 0;
+      for (const svc of result.matched) {
+        if (!services.some(s => String(s.serviceId) === String(svc.id))) {
+          await repairOrderServiceDetailService.create({
+            repairOrderId: Number(id),
+            serviceId: Number(svc.id),
+            quantity: 1
+          });
+          addedCount++;
+        }
+      }
+      if (addedCount > 0) {
+        const updatedSrvRes = await repairOrderServiceDetailService.getAll();
+        setServices((updatedSrvRes.data.data || []).filter(item => item.repairOrderId == id));
+        setAppointmentServiceHint(`Đã đồng bộ ${addedCount} dịch vụ từ lịch hẹn #${result.appointment.id}: "${result.rawServiceRequest}"`);
+        showToast("Đã đồng bộ", `Thêm ${addedCount} dịch vụ từ lịch hẹn vào phiếu.`, "success");
+      } else {
+        showToast("Thông báo", "Tất cả dịch vụ từ lịch hẹn đã có trong phiếu.", "info");
+      }
+    } catch (err) {
+      showToast("Lỗi", "Không thể đồng bộ dịch vụ từ lịch hẹn.", "error");
+    } finally {
+      setSyncingServices(false);
     }
   };
 
@@ -337,6 +421,35 @@ function RepairOrderEdit() {
 
               <div style={{ gridColumn: "1 / -1", borderTop: "1.5px dashed var(--border)", margin: "10px 0" }}></div>
 
+              {/* Appointment service hint banner */}
+              {appointmentServiceHint && (
+                <div style={{
+                  gridColumn: "1 / -1",
+                  background: "linear-gradient(135deg, #e0f2fe 0%, #dbeafe 100%)",
+                  border: "1px solid #bfdbfe",
+                  borderRadius: "var(--radius-md)",
+                  padding: "10px 16px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  fontSize: "13px",
+                  color: "#1e40af",
+                  fontWeight: 500
+                }}>
+                  <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                  </svg>
+                  {appointmentServiceHint}
+                  <button
+                    type="button"
+                    onClick={() => setAppointmentServiceHint("")}
+                    style={{ marginLeft: "auto", background: "none", border: "none", cursor: "pointer", color: "#1e40af", fontWeight: 700, fontSize: "14px" }}
+                  >✕</button>
+                </div>
+              )}
+
               {/* Services Block */}
               <div style={{ gridColumn: "1 / -1" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
@@ -344,7 +457,27 @@ function RepairOrderEdit() {
                     <svg viewBox="0 0 24 24" width="16" height="16" stroke="var(--primary)" strokeWidth="2" fill="none"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
                     Công việc & Dịch vụ sửa chữa
                   </h4>
-                  <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--primary)" }}>Tổng dịch vụ: {formatCurrency(servicesTotal)}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <button
+                      type="button"
+                      onClick={syncFromAppointment}
+                      disabled={syncingServices}
+                      title="Đồng bộ dịch vụ từ lịch hẹn gần nhất"
+                      style={{
+                        display: "inline-flex", alignItems: "center", gap: "6px",
+                        background: "#e0f2fe", color: "#0369a1", border: "1px solid #bae6fd",
+                        borderRadius: "var(--radius-md)", padding: "5px 12px",
+                        fontSize: "12px", fontWeight: 600, cursor: "pointer"
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M23 4v6h-6"/><path d="M1 20v-6h6"/>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                      </svg>
+                      {syncingServices ? "Đang đồng bộ..." : "Đồng bộ từ lịch hẹn"}
+                    </button>
+                    <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--primary)" }}>Tổng dịch vụ: {formatCurrency(servicesTotal)}</span>
+                  </div>
                 </div>
                 
                 <div style={{ display: "flex", gap: "10px", marginBottom: "14px", flexWrap: "wrap" }}>

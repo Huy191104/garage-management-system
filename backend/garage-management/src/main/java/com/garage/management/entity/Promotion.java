@@ -38,4 +38,7 @@ public class Promotion {
 
     @Column(length = 20)
     private String status;
+
+    @Column(unique = true, length = 50)
+    private String code;
 }

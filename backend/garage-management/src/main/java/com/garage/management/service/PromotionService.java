@@ -4,6 +4,8 @@ import com.garage.management.dto.PromotionRequest;
 import com.garage.management.dto.PromotionResponse;
 import com.garage.management.entity.Promotion;
 import com.garage.management.repository.PromotionRepository;
+import com.garage.management.repository.RepairOrderServiceDetailRepository;
+import com.garage.management.entity.RepairOrderServiceDetail;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -15,6 +17,7 @@ import java.util.List;
 public class PromotionService {
 
     private final PromotionRepository promotionRepository;
+    private final RepairOrderServiceDetailRepository serviceDetailRepository;
 
     // CREATE
     public PromotionResponse create(PromotionRequest request) {
@@ -26,6 +29,7 @@ public class PromotionService {
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
                 .status(request.getStatus() != null ? request.getStatus() : "ACTIVE")
+                .code(request.getCode())
                 .build();
 
         promotion = promotionRepository.save(promotion);
@@ -70,6 +74,7 @@ public class PromotionService {
         if (request.getStatus() != null) {
             promotion.setStatus(request.getStatus());
         }
+        promotion.setCode(request.getCode());
 
         promotion = promotionRepository.save(promotion);
         return mapToResponse(promotion);
@@ -83,6 +88,56 @@ public class PromotionService {
         promotionRepository.deleteById(id);
     }
 
+    // GET BY CODE
+    public PromotionResponse getByCode(String code, Long repairOrderId) {
+        Promotion promotion = promotionRepository.findByCode(code)
+                .orElseThrow(() -> new RuntimeException("Mã khuyến mãi không tồn tại"));
+
+        if (repairOrderId != null) {
+            List<RepairOrderServiceDetail> serviceDetails = serviceDetailRepository.findByRepairOrderId(repairOrderId);
+            if (!isPromotionApplicableToOrder(promotion, serviceDetails)) {
+                throw new RuntimeException("Mã khuyến mãi này chỉ áp dụng cho dịch vụ cụ thể trong chương trình và không có trong phiếu sửa chữa của bạn.");
+            }
+        }
+
+        return mapToResponse(promotion);
+    }
+
+    private boolean isPromotionApplicableToOrder(Promotion promotion, List<RepairOrderServiceDetail> serviceDetails) {
+        if (promotion == null || serviceDetails == null || serviceDetails.isEmpty()) {
+            return false;
+        }
+        
+        String promoTitle = promotion.getTitle().toLowerCase();
+        
+        boolean isServiceSpecificPromo = false;
+        String[] keywords = {"nhớt", "dầu", "phanh", "thắng", "lốp", "vỏ", "bánh", "ắc quy", "pin", "bình", "điều hòa", "lạnh", "máy lạnh", "động cơ", "máy"};
+        
+        for (String kw : keywords) {
+            if (promoTitle.contains(kw)) {
+                isServiceSpecificPromo = true;
+                break;
+            }
+        }
+        
+        if (!isServiceSpecificPromo) {
+            return true;
+        }
+        
+        for (RepairOrderServiceDetail detail : serviceDetails) {
+            if (detail.getService() != null && detail.getService().getServiceName() != null) {
+                String serviceName = detail.getService().getServiceName().toLowerCase();
+                for (String kw : keywords) {
+                    if (promoTitle.contains(kw) && serviceName.contains(kw)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        
+        return false;
+    }
+
     // MAPPER
     private PromotionResponse mapToResponse(Promotion promotion) {
         return PromotionResponse.builder()
@@ -94,6 +149,7 @@ public class PromotionService {
                 .startDate(promotion.getStartDate())
                 .endDate(promotion.getEndDate())
                 .status(promotion.getStatus())
+                .code(promotion.getCode())
                 .build();
     }
 }

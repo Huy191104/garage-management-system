@@ -6,6 +6,7 @@ import lombok.Data;
 @Data
 @Builder
 public class LoginResponse {
+    private Long id;
     private String message;
     private String token;
     private String username;

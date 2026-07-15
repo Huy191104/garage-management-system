@@ -141,4 +141,17 @@ public class RepairOrderController {
 
     }
 
+    // SEND CREATED EMAIL
+    @PostMapping("/{id}/send-created-email")
+    public ApiResponse<Void> sendCreatedEmail(
+            @PathVariable Long id) {
+
+        repairOrderService.sendCreatedEmail(id);
+
+        return ApiResponse.<Void>builder()
+                .success(true)
+                .message("Sent repair order created email successfully")
+                .data(null)
+                .build();
+    }
 }

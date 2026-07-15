@@ -22,7 +22,8 @@ function PromotionEdit() {
     imageUrl: "",
     startDate: "",
     endDate: "",
-    status: "ACTIVE"
+    status: "ACTIVE",
+    code: ""
   });
 
   useEffect(() => {
@@ -41,7 +42,8 @@ function PromotionEdit() {
         imageUrl: data.imageUrl || "",
         startDate: data.startDate || "",
         endDate: data.endDate || "",
-        status: data.status || "ACTIVE"
+        status: data.status || "ACTIVE",
+        code: data.code || ""
       });
       if (data.imageUrl) {
         setImagePreview(data.imageUrl);
@@ -73,6 +75,7 @@ function PromotionEdit() {
   const validate = () => {
     const tempErrors = {};
     if (!form.title.trim()) tempErrors.title = "Tên chương trình khuyến mãi là bắt buộc";
+    if (!form.code || !form.code.trim()) tempErrors.code = "Mã khuyến mãi (Code) là bắt buộc";
     if (form.discountPercentage <= 0 || form.discountPercentage > 100) {
       tempErrors.discountPercentage = "Phần trăm giảm giá phải từ 1% đến 100%";
     }
@@ -109,11 +112,6 @@ function PromotionEdit() {
     }
   };
 
-  const statusOptions = [
-    { value: "ACTIVE", label: "Kích hoạt (Hoạt động)" },
-    { value: "INACTIVE", label: "Tạm ngưng (Ẩn)" }
-  ];
-
   if (loading) return (
     <div className="spinner-container"><div className="spinner" /><p style={{ color: "var(--text-muted)", fontSize: "14px", fontWeight: 500 }}>Đang tải thông tin khuyến mãi...</p></div>
   );
@@ -144,8 +142,13 @@ function PromotionEdit() {
                 <FormInput label="Tên chương trình khuyến mãi" name="title" value={form.title} onChange={handleChange} error={errors.title} required placeholder="Ví dụ: Ưu đãi mùa hè - Giảm 20% thay dầu nhớt động cơ" />
               </div>
 
-              <FormInput label="Phần trăm giảm giá (%)" type="number" name="discountPercentage" value={form.discountPercentage} onChange={handleChange} error={errors.discountPercentage} required placeholder="Ví dụ: 10, 15, 20" min="1" max="100" />
-              <SelectInput label="Trạng thái" name="status" value={form.status} onChange={handleChange} options={statusOptions} />
+              <div style={{ gridColumn: "1 / -1" }}>
+                <FormInput label="Mã khuyến mãi (Code)" name="code" value={form.code} onChange={handleChange} error={errors.code} required placeholder="Ví dụ: SUMMER20, KM15, UUDAI30" />
+              </div>
+
+              <div style={{ gridColumn: "1 / -1" }}>
+                <FormInput label="Phần trăm giảm giá (%)" type="number" name="discountPercentage" value={form.discountPercentage} onChange={handleChange} error={errors.discountPercentage} required placeholder="Ví dụ: 10, 15, 20" min="1" max="100" />
+              </div>
 
               <FormInput label="Ngày bắt đầu áp dụng" type="date" name="startDate" value={form.startDate} onChange={handleChange} error={errors.startDate} required />
               <FormInput label="Ngày kết thúc áp dụng" type="date" name="endDate" value={form.endDate} onChange={handleChange} error={errors.endDate} required />

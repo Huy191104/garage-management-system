@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Html5Qrcode } from "html5-qrcode";
 import appointmentService from "../../../shared/services/appointmentService";
 import vehicleService from "../../../shared/services/vehicleService";
 import DataTable from "../../../shared/components/common/DataTable";
@@ -16,7 +17,64 @@ function AppointmentList() {
   const pageSize = 10;
 
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, id: null });
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const { showToast } = useToast();
+
+  useEffect(() => {
+    if (!qrModalOpen) return;
+
+    let html5Qrcode;
+    const timer = setTimeout(() => {
+      try {
+        html5Qrcode = new Html5Qrcode("qr-reader");
+        html5Qrcode.start(
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            qrbox: { width: 220, height: 220 }
+          },
+          async (decodedText) => {
+            if (decodedText.startsWith("GMS-APP-")) {
+              const appId = decodedText.split("-")[2];
+              if (html5Qrcode && html5Qrcode.isScanning) {
+                await html5Qrcode.stop().catch(err => console.error(err));
+              }
+              setQrModalOpen(false);
+              showToast("Thành công", `Nhận diện lịch hẹn #${appId}. Đang cập nhật tiếp nhận xe...`, "success");
+              try {
+                const res = await appointmentService.getById(appId);
+                const appointmentData = res.data.data;
+                await appointmentService.update(appId, {
+                  ...appointmentData,
+                  status: "CHECKED_IN"
+                });
+                showToast("Thành công", `Đã tiếp nhận xe cho lịch hẹn #${appId}!`, "success");
+                loadAppointments();
+              } catch (err) {
+                console.error(err);
+                showToast("Lỗi", "Không thể cập nhật tiếp nhận lịch hẹn.", "error");
+              }
+            }
+          },
+          (errorMessage) => {
+            // Quiet fail
+          }
+        ).catch(err => {
+          console.error("Failed to start camera", err);
+          showToast("Lỗi", "Không thể kết nối tới camera. Vui lòng cấp quyền truy cập.", "error");
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }, 100);
+
+    return () => {
+      clearTimeout(timer);
+      if (html5Qrcode && html5Qrcode.isScanning) {
+        html5Qrcode.stop().catch(err => console.error(err));
+      }
+    };
+  }, [qrModalOpen]);
 
   const loadAppointments = async () => {
     setLoading(true);
@@ -229,7 +287,17 @@ function AppointmentList() {
             <p>Quản lý và tiếp nhận các yêu cầu đặt lịch hẹn sửa chữa từ khách hàng</p>
           </div>
         </div>
-        <div className="page-header-actions">
+        <div className="page-header-actions" style={{ display: "flex", gap: "10px" }}>
+          <button className="btn-primary" onClick={() => setQrModalOpen(true)} style={{ background: "linear-gradient(135deg, #10b981 0%, #059669 100%)", boxShadow: "0 4px 14px rgba(16, 185, 129, 0.25)" }}>
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: "6px" }}>
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+              <rect x="7" y="7" width="3" height="3"/>
+              <rect x="14" y="7" width="3" height="3"/>
+              <rect x="7" y="14" width="3" height="3"/>
+              <rect x="14" y="14" width="3" height="3"/>
+            </svg>
+            Quét mã QR Tiếp nhận
+          </button>
           <Link className="btn-primary" to="/admin/appointments/create">
             <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Thêm lịch hẹn
@@ -281,6 +349,82 @@ function AppointmentList() {
         onCancel={closeDeleteModal}
         type="danger"
       />
+
+      {/* QR Scanner Modal */}
+      {qrModalOpen && (
+        <div className="qr-modal-overlay">
+          <div className="qr-modal-card">
+            <div className="qr-modal-header">
+              <h3>Quét Mã QR Tiếp Nhận Xe</h3>
+              <button className="btn-close" onClick={() => setQrModalOpen(false)}>✕</button>
+            </div>
+            <div className="qr-modal-body">
+              <p className="qr-instructions">Vui lòng căn chỉnh mã QR lịch hẹn của khách hàng vào khung hình camera bên dưới</p>
+              <div id="qr-reader" style={{ width: "100%", overflow: "hidden", borderRadius: "12px", border: "1px solid rgba(255,255,255,0.1)" }}></div>
+            </div>
+          </div>
+          <style>{`
+            .qr-modal-overlay {
+              position: fixed;
+              inset: 0;
+              background: rgba(0,0,0,0.8);
+              backdrop-filter: blur(8px);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              z-index: 9999;
+              padding: 20px;
+            }
+            .qr-modal-card {
+              background: #181d28;
+              border: 1px solid rgba(255,255,255,0.08);
+              border-radius: 16px;
+              max-width: 440px;
+              width: 100%;
+              overflow: hidden;
+              box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+              animation: qrFadeIn 0.25s ease;
+            }
+            @keyframes qrFadeIn {
+              from { opacity: 0; transform: translateY(20px); }
+              to { opacity: 1; transform: translateY(0); }
+            }
+            .qr-modal-header {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              padding: 18px 24px;
+              border-bottom: 1px solid rgba(255,255,255,0.06);
+            }
+            .qr-modal-header h3 {
+              margin: 0;
+              font-size: 16px;
+              font-weight: 700;
+              color: #ffffff;
+            }
+            .qr-modal-header .btn-close {
+              background: transparent;
+              border: none;
+              color: #8c96a3;
+              font-size: 18px;
+              cursor: pointer;
+            }
+            .qr-modal-body {
+              padding: 24px;
+              text-align: center;
+            }
+            .qr-instructions {
+              font-size: 13.5px;
+              color: #94a3b8;
+              margin: 0 0 20px 0;
+              line-height: 1.5;
+            }
+            #qr-reader__scan_region {
+              background: #0f121a;
+            }
+          `}</style>
+        </div>
+      )}
     </div>
   );
 }

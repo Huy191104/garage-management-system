@@ -19,6 +19,7 @@ import com.garage.management.dto.LoginRequest;
 import com.garage.management.dto.LoginResponse;
 import com.garage.management.dto.UserRequest;
 import com.garage.management.dto.UserResponse;
+import com.garage.management.dto.ChangePasswordRequest;
 import java.util.List;
 
 @Service
@@ -33,12 +34,20 @@ public class UserService {
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
     private UserResponse mapToResponse(User user) {
+        String phone = null;
+        String address = null;
+        if (user.getCustomer() != null) {
+            phone = user.getCustomer().getPhone();
+            address = user.getCustomer().getAddress();
+        }
         return UserResponse.builder()
                 .id(user.getId())
                 .fullName(user.getFullName())
                 .username(user.getUsername())
                 .email(user.getEmail())
                 .role(user.getRole().getName())
+                .phone(phone)
+                .address(address)
                 .build();
     }
 
@@ -93,6 +102,7 @@ public class UserService {
         }
 
         return LoginResponse.builder()
+                .id(user.getId())
                 .message("Đăng nhập thành công")
                 .token(token)
                 .username(user.getUsername())
@@ -123,12 +133,26 @@ public class UserService {
                 .role(role)
                 .build();
 
-        Customer customer = Customer.builder()
-                .fullName(request.getFullName())
-                .phone(request.getPhone())
-                .email(request.getEmail())
-                .user(user)
-                .build();
+        java.util.Optional<Customer> existingCustomerOpt = customerRepository.findByPhone(request.getPhone());
+        Customer customer;
+        if (existingCustomerOpt.isPresent()) {
+            customer = existingCustomerOpt.get();
+            if (customer.getUser() != null) {
+                throw new RuntimeException("Số điện thoại này đã được đăng ký tài khoản");
+            }
+            customer.setUser(user);
+            customer.setFullName(request.getFullName());
+            if (request.getEmail() != null && !request.getEmail().trim().isEmpty()) {
+                customer.setEmail(request.getEmail());
+            }
+        } else {
+            customer = Customer.builder()
+                    .fullName(request.getFullName())
+                    .phone(request.getPhone())
+                    .email(request.getEmail())
+                    .user(user)
+                    .build();
+        }
 
         user.setCustomer(customer);
         customerRepository.save(customer);
@@ -165,7 +189,9 @@ public class UserService {
     }
 
     public UserResponse create(UserRequest request) {
-
+        if (request.getRoleId() == null) {
+            throw new RuntimeException("Role ID is required");
+        }
         Role role = roleRepository.findById(request.getRoleId())
                 .orElseThrow(() -> new RuntimeException("Role not found"));
 
@@ -177,6 +203,34 @@ public class UserService {
                 .role(role)
                 .build();
 
+        if (role.getName().equals("CUSTOMER")) {
+            java.util.Optional<Customer> existingCustomerOpt = customerRepository.findByPhone(request.getPhone());
+            Customer customer;
+            if (existingCustomerOpt.isPresent()) {
+                customer = existingCustomerOpt.get();
+                if (customer.getUser() != null) {
+                    throw new RuntimeException("Số điện thoại này đã được đăng ký tài khoản");
+                }
+                customer.setUser(user);
+                customer.setFullName(request.getFullName());
+                if (request.getEmail() != null && !request.getEmail().trim().isEmpty()) {
+                    customer.setEmail(request.getEmail());
+                }
+                if (request.getAddress() != null && !request.getAddress().trim().isEmpty()) {
+                    customer.setAddress(request.getAddress());
+                }
+            } else {
+                customer = Customer.builder()
+                        .fullName(request.getFullName())
+                        .email(request.getEmail())
+                        .phone(request.getPhone())
+                        .address(request.getAddress())
+                        .user(user)
+                        .build();
+            }
+            user.setCustomer(customer);
+        }
+
         user = userRepository.save(user);
 
         return mapToResponse(user);
@@ -187,13 +241,32 @@ public class UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        Role role = roleRepository.findById(request.getRoleId())
-                .orElseThrow(() -> new RuntimeException("Role not found"));
+        Role role = user.getRole();
+        if (request.getRoleId() != null) {
+            role = roleRepository.findById(request.getRoleId())
+                    .orElseThrow(() -> new RuntimeException("Role not found"));
+        }
 
         user.setFullName(request.getFullName());
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
         user.setRole(role);
+
+        if (user.getCustomer() != null) {
+            user.getCustomer().setFullName(request.getFullName());
+            user.getCustomer().setEmail(request.getEmail());
+            user.getCustomer().setPhone(request.getPhone());
+            user.getCustomer().setAddress(request.getAddress());
+        } else if (role.getName().equals("CUSTOMER")) {
+            Customer customer = Customer.builder()
+                    .fullName(request.getFullName())
+                    .email(request.getEmail())
+                    .phone(request.getPhone())
+                    .address(request.getAddress())
+                    .user(user)
+                    .build();
+            user.setCustomer(customer);
+        }
 
         if (request.getPassword() != null && !request.getPassword().isEmpty()) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
@@ -202,6 +275,18 @@ public class UserService {
         userRepository.save(user);
 
         return mapToResponse(user);
+    }
+
+    public void changePassword(Long id, ChangePasswordRequest request) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Người dùng không tồn tại"));
+
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+            throw new RuntimeException("Mật khẩu cũ không chính xác");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
     }
 
     public void delete(Long id) {

@@ -25,4 +25,8 @@ public class InvoiceResponse {
     private String paymentMethod;
 
     private String status;
+
+    private String discountCode;
+
+    private BigDecimal discountAmount;
 }

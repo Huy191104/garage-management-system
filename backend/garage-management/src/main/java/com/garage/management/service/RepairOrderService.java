@@ -3,13 +3,19 @@ package com.garage.management.service;
 import com.garage.management.dto.RepairOrderRequest;
 import com.garage.management.dto.RepairOrderResponse;
 import com.garage.management.entity.RepairOrder;
+import com.garage.management.entity.RepairOrderServiceDetail;
+import com.garage.management.entity.RepairOrderPart;
 import com.garage.management.entity.User;
 import com.garage.management.entity.Vehicle;
 import com.garage.management.repository.RepairOrderRepository;
 import com.garage.management.repository.UserRepository;
 import com.garage.management.repository.VehicleRepository;
+import com.garage.management.repository.RepairOrderServiceDetailRepository;
+import com.garage.management.repository.RepairOrderPartRepository;
+import com.garage.management.repository.InvoiceRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -20,6 +26,10 @@ public class RepairOrderService {
     private final RepairOrderRepository repairOrderRepository;
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
+    private final RepairOrderServiceDetailRepository repairOrderServiceDetailRepository;
+    private final RepairOrderPartRepository repairOrderPartRepository;
+    private final InvoiceRepository invoiceRepository;
+    private final EmailService emailService;
 
     // CREATE
     public RepairOrderResponse create(
@@ -114,6 +124,7 @@ public class RepairOrderService {
                     "Assigned user must be a technician");
         }
 
+        String oldStatus = repairOrder.getStatus();
         repairOrder.setVehicle(vehicle);
         repairOrder.setStaff(staff);
         repairOrder.setCreatedDate(request.getCreatedDate());
@@ -123,14 +134,52 @@ public class RepairOrderService {
 
         repairOrder = repairOrderRepository.save(repairOrder);
 
+        if ("DONE".equals(request.getStatus()) && !"DONE".equals(oldStatus)) {
+            try {
+                String toEmail = (vehicle.getCustomer() != null) ? vehicle.getCustomer().getEmail() : null;
+                if (toEmail != null && !toEmail.trim().isEmpty()) {
+                    List<RepairOrderServiceDetail> services = repairOrderServiceDetailRepository.findByRepairOrderId(id);
+                    List<RepairOrderPart> parts = repairOrderPartRepository.findByRepairOrderId(id);
+                    String vehicleInfo = vehicle.getLicensePlate() + " (" + (vehicle.getBrand() != null ? vehicle.getBrand().getName() : "") + " " + vehicle.getModel() + ")";
+                    
+                    emailService.sendRepairOrderCompletedEmail(
+                            toEmail,
+                            vehicle.getCustomer().getFullName(),
+                            id,
+                            vehicleInfo,
+                            services,
+                            parts
+                    );
+                }
+            } catch (Exception e) {
+                System.err.println("Failed to send repair order completed email: " + e.getMessage());
+            }
+        }
+
         return mapToResponse(repairOrder);
     }
 
     // DELETE
+    @Transactional
     public void delete(Long id) {
-
         if (!repairOrderRepository.existsById(id)) {
             throw new RuntimeException("Repair order not found");
+        }
+
+        if (invoiceRepository.existsByRepairOrderId(id)) {
+            throw new RuntimeException("Cannot delete repair order because it is referenced in an invoice");
+        }
+
+        // Delete child services
+        List<RepairOrderServiceDetail> servicesList = repairOrderServiceDetailRepository.findByRepairOrderId(id);
+        if (servicesList != null && !servicesList.isEmpty()) {
+            repairOrderServiceDetailRepository.deleteAll(servicesList);
+        }
+
+        // Delete child parts
+        List<RepairOrderPart> partsList = repairOrderPartRepository.findByRepairOrderId(id);
+        if (partsList != null && !partsList.isEmpty()) {
+            repairOrderPartRepository.deleteAll(partsList);
         }
 
         repairOrderRepository.deleteById(id);
@@ -155,6 +204,44 @@ public class RepairOrderService {
                 .staffId(
                         repairOrder.getStaff().getId()
                 )
+                .brandName(
+                        repairOrder.getVehicle().getBrand() != null ? repairOrder.getVehicle().getBrand().getName() : null
+                )
+                .model(
+                        repairOrder.getVehicle().getModel()
+                )
+                .customerName(
+                        repairOrder.getVehicle().getCustomer() != null ? repairOrder.getVehicle().getCustomer().getFullName() : null
+                )
+                .customerPhone(
+                        repairOrder.getVehicle().getCustomer() != null ? repairOrder.getVehicle().getCustomer().getPhone() : null
+                )
                 .build();
+    }
+
+    public void sendCreatedEmail(Long id) {
+        RepairOrder repairOrder = repairOrderRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Repair order not found"));
+
+        Vehicle vehicle = repairOrder.getVehicle();
+        if (vehicle != null && vehicle.getCustomer() != null) {
+            String toEmail = vehicle.getCustomer().getEmail();
+            if (toEmail != null && !toEmail.trim().isEmpty()) {
+                List<RepairOrderServiceDetail> services = repairOrderServiceDetailRepository.findByRepairOrderId(id);
+                List<RepairOrderPart> parts = repairOrderPartRepository.findByRepairOrderId(id);
+                String vehicleInfo = vehicle.getLicensePlate() + " (" + (vehicle.getBrand() != null ? vehicle.getBrand().getName() : "") + " " + vehicle.getModel() + ")";
+                
+                emailService.sendRepairOrderCreatedEmail(
+                        toEmail,
+                        vehicle.getCustomer().getFullName(),
+                        id,
+                        repairOrder.getCreatedDate(),
+                        repairOrder.getExpectedDate(),
+                        vehicleInfo,
+                        services,
+                        parts
+                );
+            }
+        }
     }
 }

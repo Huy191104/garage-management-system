@@ -26,4 +26,12 @@ public class RepairOrderResponse {
     private Long vehicleId;
 
     private Long staffId;
+
+    private String brandName;
+
+    private String model;
+
+    private String customerName;
+
+    private String customerPhone;
 }

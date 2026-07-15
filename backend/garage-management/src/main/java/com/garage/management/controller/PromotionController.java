@@ -77,4 +77,16 @@ public class PromotionController {
                 .data(null)
                 .build();
     }
+
+    // GET BY CODE
+    @GetMapping("/code/{code}")
+    public ApiResponse<PromotionResponse> getByCode(
+            @PathVariable String code,
+            @RequestParam(required = false) Long repairOrderId) {
+        return ApiResponse.<PromotionResponse>builder()
+                .success(true)
+                .message("Get promotion by code successfully")
+                .data(promotionService.getByCode(code, repairOrderId))
+                .build();
+    }
 }

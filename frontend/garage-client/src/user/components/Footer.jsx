@@ -1,6 +1,32 @@
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import serviceCategoryService from "../../shared/services/serviceCategoryService";
 
 function Footer() {
+  const [categories, setCategories] = useState([]);
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const res = await serviceCategoryService.getAll().catch(() => ({ data: { data: [] } }));
+        setCategories(res.data?.data || []);
+      } catch (err) {
+        console.error("Lỗi khi tải danh mục ở footer:", err);
+      }
+    };
+    fetchCategories();
+  }, []);
+
+  const fallbackCategories = [
+    { id: "1", name: "Bảo dưỡng định kỳ" },
+    { id: "2", name: "Sửa chữa động cơ" },
+    { id: "3", name: "Lốp xe" },
+    { id: "4", name: "Thay dầu nhớt" },
+    { id: "5", name: "Hệ thống phanh" }
+  ];
+
+  const displayCategories = categories.length > 0 ? categories.slice(0, 5) : fallbackCategories;
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -24,24 +50,24 @@ function Footer() {
             </p>
             <div className="social-links">
               <a href="#" className="social-icon" aria-label="Facebook">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
                   <path d="M18.77 7.46H14.5v-1.9c0-.9.6-1.1 1-1.1h3V.5h-4.33C10.24.5 9.5 3.44 9.5 5.32v2.14H6V11.2h3.5v9.3h4.5v-9.3h3.85l.42-3.74z"/>
                 </svg>
               </a>
               <a href="#" className="social-icon" aria-label="Youtube">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
                   <path d="M23.498 6.163a3.003 3.003 0 0 0-2.11-2.11C19.518 3.545 12 3.545 12 3.545s-7.519 0-9.388.508a3.003 3.003 0 0 0-2.11 2.11C0 8.033 0 12 0 12s0 3.967.502 5.837a3.003 3.003 0 0 0 2.11 2.11c1.869.508 9.388.508 9.388.508s7.519 0 9.388-.508a3.002 3.002 0 0 0 2.11-2.11C24 15.967 24 12 24 12s0-3.967-.502-5.837zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
                 </svg>
               </a>
               <a href="#" className="social-icon" aria-label="Instagram">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
                   <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
                   <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
                 </svg>
               </a>
               <a href="#" className="social-icon" aria-label="Tiktok">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
                   <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.02 1.63 4.15 1.12 1.25 2.68 2.05 4.34 2.27v3.66c-1.84-.04-3.61-.71-5-1.92-.06 2.52-.02 5.05-.04 7.57-.1 1.62-.64 3.22-1.63 4.5-1.51 1.95-3.92 3.12-6.39 3.19-2.73.1-5.46-1.12-7-3.32-1.62-2.31-1.92-5.4-1.07-8.01C2.33 8.78 5.17 6.64 8.27 6.67c.01 1.28-.02 2.56-.01 3.84-1.28-.1-2.58.42-3.29 1.48-.77 1.13-.74 2.68.04 3.75.82 1.13 2.3 1.61 3.63 1.26 1.34-.36 2.36-1.59 2.45-2.98.05-4.73.02-9.47.04-14.2.46-.38.9-.78 1.39-1.15.01-.24.01-.48.01-.72z"/>
                 </svg>
               </a>
@@ -55,8 +81,9 @@ function Footer() {
               <li><Link to="/home">Trang chủ</Link></li>
               <li><Link to="/services">Dịch vụ</Link></li>
               <li><Link to="/booking">Đặt lịch</Link></li>
-              <li><a href="#pricing">Bảng giá</a></li>
+              <li><Link to="/supported-brands">Hãng xe</Link></li>
               <li><a href="#promotions">Khuyến mãi</a></li>
+              <li><Link to="/news">Tin tức</Link></li>
             </ul>
           </div>
 
@@ -64,11 +91,13 @@ function Footer() {
           <div className="footer-col links-col">
             <h4>DỊCH VỤ</h4>
             <ul>
-              <li><Link to="/services">Bảo dưỡng định kỳ</Link></li>
-              <li><Link to="/services">Sửa chữa động cơ</Link></li>
-              <li><Link to="/services">Lốp xe</Link></li>
-              <li><Link to="/services">Thay dầu nhớt</Link></li>
-              <li><Link to="/services">Hệ thống phanh</Link></li>
+              {displayCategories.map((cat) => (
+                <li key={cat.id}>
+                  <Link to={`/services?category=${encodeURIComponent(cat.name)}`}>
+                    {cat.name}
+                  </Link>
+                </li>
+              ))}
               <li><Link to="/services">Xem thêm...</Link></li>
             </ul>
           </div>
@@ -77,11 +106,11 @@ function Footer() {
           <div className="footer-col links-col">
             <h4>HỖ TRỢ</h4>
             <ul>
-              <li><a href="#">Câu hỏi thường gặp</a></li>
-              <li><a href="#">Chính sách bảo hành</a></li>
-              <li><a href="#">Quy định sử dụng</a></li>
-              <li><a href="#">Hướng dẫn đặt lịch</a></li>
-              <li><a href="#">Liên hệ hỗ trợ</a></li>
+              <li><Link to="/support?tab=faq">Câu hỏi thường gặp</Link></li>
+              <li><Link to="/support?tab=warranty">Chính sách bảo hành</Link></li>
+              <li><Link to="/support?tab=terms">Quy định sử dụng</Link></li>
+              <li><Link to="/support?tab=booking-guide">Hướng dẫn đặt lịch</Link></li>
+              <li><Link to="/contact">Liên hệ hỗ trợ</Link></li>
             </ul>
           </div>
 
@@ -189,20 +218,13 @@ function Footer() {
         }
         .footer-col h4 {
           color: #fff;
-          font-size: 14px;
+          font-size: 15px;
           font-weight: 700;
           margin-bottom: 24px;
-          letter-spacing: 1px;
-          position: relative;
-        }
-        .footer-col h4::after {
-          content: '';
-          position: absolute;
-          bottom: -8px;
-          left: 0;
-          width: 25px;
-          height: 2px;
-          background-color: var(--primary);
+          letter-spacing: 0.5px;
+          padding-bottom: 8px;
+          border-bottom: 2px solid var(--primary);
+          display: inline-block;
         }
         .brand-col {
           display: flex;
@@ -226,28 +248,28 @@ function Footer() {
         }
         .social-links {
           display: flex;
-          gap: 10px;
+          gap: 8px;
           margin-top: 8px;
         }
         .social-icon {
-          width: 36px;
-          height: 36px;
+          width: 32px;
+          height: 32px;
           border-radius: 50%;
-          background: rgba(255, 255, 255, 0.05);
-          color: #b3bac5;
+          background: transparent;
+          color: #8c96a3;
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: all 0.3s ease;
-          border: 1px solid rgba(255, 255, 255, 0.05);
+          transition: all 0.2s ease;
+          border: 1px solid rgba(255, 255, 255, 0.1);
           text-decoration: none;
         }
         .social-icon:hover {
           background: var(--primary);
           color: #fff;
           border-color: var(--primary);
-          transform: translateY(-3px);
-          box-shadow: 0 4px 12px rgba(255, 106, 26, 0.3);
+          transform: translateY(-2px);
+          box-shadow: 0 4px 12px rgba(255, 106, 26, 0.35);
         }
         .links-col ul {
           list-style: none;
@@ -289,10 +311,12 @@ function Footer() {
           flex-shrink: 0;
         }
         .newsletter-box {
-          background: rgba(255, 255, 255, 0.03);
-          border: 1px solid rgba(255, 255, 255, 0.06);
+          background: rgba(255, 255, 255, 0.05);
+          border: 1.5px solid rgba(255, 106, 26, 0.35);
           border-radius: var(--radius-lg);
-          padding: 16px;
+          padding: 20px;
+          margin-top: 15px;
+          box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
         }
         .newsletter-box h5 {
           color: #fff;

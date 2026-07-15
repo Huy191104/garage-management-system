@@ -178,6 +178,138 @@ function Dashboard() {
         </div>
       </section>
 
+      {/* Monthly Revenue Chart */}
+      <section className="panel" style={{ marginTop: "24px" }}>
+        <h2>Thống kê doanh thu 6 tháng gần nhất</h2>
+        
+        {dashboard?.monthlyRevenue && dashboard.monthlyRevenue.length > 0 ? (
+          <div className="chart-container" style={{ position: "relative", width: "100%", height: "300px", padding: "10px 0", marginTop: "16px" }}>
+            <div style={{ display: "flex", width: "100%", height: "240px", position: "relative" }}>
+              {/* Y-Axis Labels */}
+              <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%", paddingRight: "16px", width: "90px", textAlign: "right", fontSize: "11px", color: "var(--text-secondary)", fontWeight: 600, borderRight: "1px solid rgba(255,255,255,0.06)", boxSizing: "border-box" }}>
+                {(() => {
+                  const revenues = dashboard.monthlyRevenue.map(item => item.revenue || 0);
+                  const maxRevenue = Math.max(...revenues, 1000000); // ít nhất 1 triệu
+                  const step = maxRevenue / 4;
+                  return Array.from({ length: 5 }).map((_, idx) => {
+                    const val = maxRevenue - (idx * step);
+                    return (
+                      <span key={idx} style={{ height: "20px", display: "flex", alignItems: "center", justifyContent: "flex-end" }}>
+                        {formatCurrency(val)}
+                      </span>
+                    );
+                  });
+                })()}
+              </div>
+
+              {/* Chart Bars Area */}
+              <div style={{ display: "flex", flex: 1, height: "100%", alignItems: "flex-end", justifyContent: "space-around", padding: "0 20px", position: "relative" }}>
+                {/* Horizontal Grid lines */}
+                <div style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, display: "flex", flexDirection: "column", justifyContent: "space-between", pointerEvents: "none", zIndex: 0 }}>
+                  {Array.from({ length: 5 }).map((_, idx) => (
+                    <div key={idx} style={{ width: "100%", borderTop: "1px dashed rgba(255, 255, 255, 0.05)", height: 0 }} />
+                  ))}
+                </div>
+
+                {/* Bars */}
+                {(() => {
+                  const revenues = dashboard.monthlyRevenue.map(item => item.revenue || 0);
+                  const maxRevenue = Math.max(...revenues, 1000000);
+                  return dashboard.monthlyRevenue.map((item, idx) => {
+                    const heightPercent = maxRevenue > 0 ? (item.revenue / maxRevenue) * 100 : 0;
+                    return (
+                      <div
+                        key={idx}
+                        className="chart-bar-wrapper"
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          height: "100%",
+                          justifyContent: "flex-end",
+                          width: "60px",
+                          position: "relative",
+                          zIndex: 1
+                        }}
+                      >
+                        {/* Tooltip */}
+                        <div
+                          style={{
+                            position: "absolute",
+                            bottom: `${heightPercent + 5}%`,
+                            background: "#1a1d26",
+                            border: "1px solid #ff8c3a",
+                            color: "#ffffff",
+                            padding: "6px 10px",
+                            borderRadius: "6px",
+                            fontSize: "11px",
+                            fontWeight: 700,
+                            whiteSpace: "nowrap",
+                            boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+                            pointerEvents: "none",
+                            opacity: 0,
+                            transform: "translateY(5px)",
+                            transition: "all 0.2s ease"
+                          }}
+                        >
+                          {formatCurrency(item.revenue)}
+                        </div>
+
+                        {/* Bar Pillar */}
+                        <div
+                          style={{
+                            width: "28px",
+                            height: `${heightPercent}%`,
+                            background: "linear-gradient(to top, #ff5500 0%, #ff8c3a 100%)",
+                            borderRadius: "6px 6px 0 0",
+                            cursor: "pointer",
+                            transition: "all 0.3s ease",
+                            boxShadow: "0 4px 10px rgba(255, 85, 0, 0.15)"
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.filter = "brightness(1.2)";
+                            e.currentTarget.style.transform = "scaleX(1.05)";
+                            const tooltip = e.currentTarget.previousSibling;
+                            if (tooltip) {
+                              tooltip.style.opacity = "1";
+                              tooltip.style.transform = "translateY(0)";
+                            }
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.filter = "none";
+                            e.currentTarget.style.transform = "none";
+                            const tooltip = e.currentTarget.previousSibling;
+                            if (tooltip) {
+                              tooltip.style.opacity = "0";
+                              tooltip.style.transform = "translateY(5px)";
+                            }
+                          }}
+                        />
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+
+            {/* X-Axis Labels */}
+            <div style={{ display: "flex", paddingLeft: "90px", height: "40px", alignItems: "center" }}>
+              <div style={{ display: "flex", flex: 1, justifyContent: "space-around", padding: "0 20px" }}>
+                {dashboard.monthlyRevenue.map((item, idx) => (
+                  <span key={idx} style={{ width: "60px", textAlign: "center", fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)" }}>
+                    {item.month}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div style={{ padding: "40px", textAlign: "center", color: "var(--text-muted)" }}>
+            Không có dữ liệu thống kê doanh thu.
+          </div>
+        )}
+      </section>
+
       {/* Main content split grids */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(450px, 1fr))", gap: "24px", marginTop: "24px" }}>
         

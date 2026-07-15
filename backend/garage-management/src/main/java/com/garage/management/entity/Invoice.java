@@ -37,4 +37,10 @@ public class Invoice {
     private String paymentMethod;
 
     private String status;
+
+    @Column(name = "discount_code", length = 50)
+    private String discountCode;
+
+    @Column(name = "discount_amount", precision = 18, scale = 2)
+    private BigDecimal discountAmount;
 }

@@ -99,10 +99,6 @@ function BannerEdit() {
     }
   };
 
-  const statusOptions = [
-    { value: "ACTIVE", label: "Đang hiển thị (Kích hoạt)" },
-    { value: "INACTIVE", label: "Ẩn (Tạm ngưng)" }
-  ];
 
   if (loading) return (
     <div className="spinner-container"><div className="spinner" /><p style={{ color: "var(--text-muted)", fontSize: "14px", fontWeight: 500 }}>Đang tải thông tin banner...</p></div>
@@ -165,7 +161,6 @@ function BannerEdit() {
               <FormInput label="Đường dẫn liên kết của nút (tùy chọn)" name="buttonLink" value={form.buttonLink} onChange={handleChange} placeholder="Ví dụ: /booking" />
 
               <FormInput label="Thứ tự hiển thị (Slide số mấy)" type="number" name="sortOrder" value={form.sortOrder} onChange={handleChange} placeholder="Ví dụ: 0, 1, 2" />
-              <SelectInput label="Trạng thái" name="status" value={form.status} onChange={handleChange} options={statusOptions} />
             </div>
           </div>
 

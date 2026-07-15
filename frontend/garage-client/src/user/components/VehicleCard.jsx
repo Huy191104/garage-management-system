@@ -17,10 +17,6 @@ function VehicleCard({ vehicle }) {
           <span className="info-label">Năm sản xuất:</span>
           <span className="info-val">{vehicle.year || vehicle.modelYear || "N/A"}</span>
         </div>
-        <div className="info-row">
-          <span className="info-label">Số khung:</span>
-          <span className="info-val code-val">{vehicle.chassisNumber || "N/A"}</span>
-        </div>
       </div>
 
       <div className="vehicle-card-actions">
@@ -31,28 +27,27 @@ function VehicleCard({ vehicle }) {
 
       <style>{`
         .vehicle-card-client {
-          background: var(--bg-card);
-          border: 1px solid var(--border);
+          background: #1a2035;
+          border: 1px solid rgba(255, 255, 255, 0.07);
           border-radius: var(--radius-lg);
           padding: 20px;
-          box-shadow: var(--shadow-sm);
-          transition: var(--transition);
+          transition: all 0.2s ease;
           display: flex;
           flex-direction: column;
           gap: 16px;
         }
         .vehicle-card-client:hover {
-          box-shadow: var(--shadow-md);
-          border-color: rgba(255, 106, 26, 0.2);
+          border-color: rgba(255, 140, 58, 0.25);
+          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+          transform: translateY(-2px);
         }
         .vehicle-plate-wrap {
           background: linear-gradient(135deg, #1e293b, #0f172a);
-          border: 3px solid #e2e8f0;
+          border: 3px solid rgba(255, 255, 255, 0.15);
           border-radius: var(--radius-md);
           padding: 10px;
           text-align: center;
           color: #fff;
-          box-shadow: var(--shadow-xs);
         }
         .plate-logo {
           font-size: 9px;
@@ -66,7 +61,7 @@ function VehicleCard({ vehicle }) {
           font-size: 22px;
           font-weight: 800;
           letter-spacing: 2px;
-          color: #fff;
+          color: #ffffff;
         }
         .vehicle-info-details {
           display: flex;
@@ -77,40 +72,37 @@ function VehicleCard({ vehicle }) {
         .info-row {
           display: flex;
           justify-content: space-between;
-          border-bottom: 1px dashed var(--border);
+          border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
           padding-bottom: 6px;
         }
         .info-label {
-          color: var(--text-muted);
+          color: #6b7280;
         }
         .info-val {
-          color: var(--text-main);
+          color: #e2e8f0;
           font-weight: 600;
         }
-        .code-val {
-          font-family: monospace;
-          color: var(--text-secondary);
-        }
         .vehicle-card-actions {
-          margin-top: 8px;
+          margin-top: 4px;
         }
         .btn-track-vehicle {
           display: block;
           text-align: center;
-          background: var(--primary-mid);
-          color: var(--primary);
-          border: 1px solid rgba(255, 106, 26, 0.2);
+          background: rgba(255, 140, 58, 0.1);
+          color: #ff8c3a;
+          border: 1px solid rgba(255, 140, 58, 0.2);
           font-size: 13px;
           font-weight: 600;
-          padding: 8px;
+          padding: 9px;
           border-radius: var(--radius-md);
           text-decoration: none;
-          transition: var(--transition);
+          transition: all 0.2s ease;
         }
         .btn-track-vehicle:hover {
-          background: var(--primary);
+          background: linear-gradient(135deg, #ff8c3a 0%, #ff5500 100%);
           color: #fff;
-          box-shadow: var(--shadow-primary);
+          border-color: transparent;
+          box-shadow: 0 4px 12px rgba(255, 85, 0, 0.25);
         }
       `}</style>
     </div>

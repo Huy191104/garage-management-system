@@ -1,14 +1,36 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import repairServiceService from "../../../shared/services/repairServiceService";
 import serviceCategoryService from "../../../shared/services/serviceCategoryService";
 import ServiceCard from "../../components/ServiceCard";
 
 function Services() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const catParam = searchParams.get("category");
+
   const [services, setServices] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("ALL");
+  const [selectedCategory, setSelectedCategory] = useState(catParam || "ALL");
+
+  useEffect(() => {
+    if (catParam) {
+      setSelectedCategory(catParam);
+    } else {
+      setSelectedCategory("ALL");
+    }
+  }, [catParam]);
+
+  const handleCategoryChange = (cat) => {
+    setSelectedCategory(cat);
+    if (cat === "ALL") {
+      searchParams.delete("category");
+    } else {
+      searchParams.set("category", cat);
+    }
+    setSearchParams(searchParams);
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -51,6 +73,7 @@ function Services() {
     <div className="services-portal-page">
       <div className="page-header-banner">
         <div className="banner-content">
+          <span className="page-eyebrow" style={{ display: "block", color: "var(--primary)", fontSize: "13px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "2px", marginBottom: "12px" }}>DỊCH VỤ CỦA CHÚNG TÔI</span>
           <h1>Danh Mục Dịch Vụ Sửa Chữa</h1>
           <p>Tham khảo và tìm kiếm bảng giá dịch vụ bảo dưỡng, sửa chữa ô tô chuyên nghiệp của chúng tôi</p>
         </div>
@@ -75,7 +98,7 @@ function Services() {
           <div className="categories-filter-wrap">
             <button
               className={`filter-btn ${selectedCategory === "ALL" ? "active" : ""}`}
-              onClick={() => setSelectedCategory("ALL")}
+              onClick={() => handleCategoryChange("ALL")}
             >
               Tất cả
             </button>
@@ -83,7 +106,7 @@ function Services() {
               <button
                 key={c.id}
                 className={`filter-btn ${selectedCategory === String(c.id) || selectedCategory === c.name ? "active" : ""}`}
-                onClick={() => setSelectedCategory(c.name || String(c.id))}
+                onClick={() => handleCategoryChange(c.name || String(c.id))}
               >
                 {c.name}
               </button>
@@ -118,16 +141,27 @@ function Services() {
 
       <style>{`
         .services-portal-page {
-          background: var(--bg-subtle);
+          background: #0b0d10; /* Dark background matching homepage */
           padding-bottom: 80px;
-          min-height: 500px;
+          min-height: 600px;
         }
         .page-header-banner {
-          background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-          border-bottom: 2px solid var(--primary);
+          background: linear-gradient(135deg, #10141e 0%, #07090e 100%);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.05);
           padding: 60px 24px;
           text-align: center;
           color: #fff;
+          position: relative;
+        }
+        .page-header-banner::after {
+          content: '';
+          position: absolute;
+          bottom: 0;
+          left: 50%;
+          transform: translateX(-50%);
+          width: 80px;
+          height: 2px;
+          background: var(--primary);
         }
         .banner-content {
           max-width: 800px;
@@ -135,12 +169,15 @@ function Services() {
         }
         .banner-content h1 {
           font-size: 32px;
-          font-weight: 800;
-          margin-bottom: 12px;
+          font-weight: 900;
+          letter-spacing: -0.5px;
+          color: #ffffff;
+          margin: 0 0 12px 0;
         }
         .banner-content p {
-          color: #cbd5e1;
+          color: #8c96a3;
           font-size: 15px;
+          margin: 0;
         }
         .portal-container {
           max-width: 1200px;
@@ -170,22 +207,24 @@ function Services() {
           left: 14px;
           top: 50%;
           transform: translateY(-50%);
-          color: var(--text-muted);
+          color: #64748b;
         }
         .search-box-client input {
           width: 100%;
           padding: 10px 14px 10px 42px;
-          border: 1px solid var(--border);
+          border: 1.5px solid rgba(255, 255, 255, 0.08);
           border-radius: var(--radius-md);
           font-size: 14px;
-          background: var(--bg-card);
-          color: var(--text-main);
+          background: rgba(255, 255, 255, 0.03);
+          color: #fff;
           outline: none;
-          transition: var(--transition);
+          transition: all 0.3s ease;
+          box-sizing: border-box;
         }
         .search-box-client input:focus {
           border-color: var(--primary);
-          box-shadow: 0 0 0 2px var(--primary-mid);
+          box-shadow: 0 0 10px rgba(255, 106, 26, 0.2);
+          background: rgba(255, 255, 255, 0.06);
         }
         .categories-filter-wrap {
           display: flex;
@@ -193,25 +232,27 @@ function Services() {
           gap: 8px;
         }
         .filter-btn {
-          background: var(--bg-card);
-          border: 1px solid var(--border);
-          color: var(--text-secondary);
+          background: rgba(255, 255, 255, 0.04);
+          border: 1.5px solid rgba(255, 255, 255, 0.06);
+          color: #94a3b8;
           padding: 8px 16px;
           border-radius: var(--radius-md);
           font-size: 13px;
-          font-weight: 500;
+          font-weight: 600;
           cursor: pointer;
-          transition: var(--transition);
+          transition: all 0.2s ease;
         }
         .filter-btn:hover {
-          background: var(--bg-subtle);
+          background: rgba(255, 106, 26, 0.08);
           color: var(--primary);
+          border-color: rgba(255, 106, 26, 0.3);
         }
         .filter-btn.active {
-          background: var(--primary);
-          border-color: var(--primary);
+          background: linear-gradient(135deg, #ff8c3a 0%, #ff5500 100%);
+          border-color: transparent;
           color: #fff;
-          font-weight: 600;
+          font-weight: 700;
+          box-shadow: 0 4px 12px rgba(255, 85, 0, 0.3);
         }
         .services-grid-container {
           display: grid;
@@ -221,12 +262,12 @@ function Services() {
         .loader-container {
           text-align: center;
           padding: 80px 0;
-          color: var(--text-muted);
+          color: #8c96a3;
         }
         .loader-spinner {
           width: 40px;
           height: 40px;
-          border: 3px solid var(--border);
+          border: 3px solid rgba(255, 255, 255, 0.08);
           border-top-color: var(--primary);
           border-radius: 50%;
           animation: spin 0.8s linear infinite;
@@ -235,24 +276,24 @@ function Services() {
         .empty-results {
           text-align: center;
           padding: 80px 24px;
-          background: var(--bg-card);
-          border: 1px dashed var(--border);
+          background: #131722;
+          border: 1px dashed rgba(255, 255, 255, 0.08);
           border-radius: var(--radius-lg);
           max-width: 600px;
           margin: 0 auto;
         }
         .empty-results svg {
-          color: var(--text-muted);
+          color: #64748b;
           margin-bottom: 16px;
         }
         .empty-results h3 {
           font-size: 18px;
           font-weight: 700;
-          color: var(--text-main);
+          color: #ffffff;
           margin-bottom: 8px;
         }
         .empty-results p {
-          color: var(--text-muted);
+          color: #8c96a3;
           font-size: 14px;
         }
         @keyframes spin {

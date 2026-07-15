@@ -109,16 +109,50 @@ public class RepairOrderPartService {
                         .orElseThrow(() ->
                                 new RuntimeException("Part not found"));
 
+        // Xử lý bù trừ kho phụ tùng
+        Part oldPart = repairOrderPart.getPart();
+        int oldQty = repairOrderPart.getQuantity() != null ? repairOrderPart.getQuantity() : 0;
+        int newQty = request.getQuantity() != null ? request.getQuantity() : 0;
+
+        if (oldPart != null && oldPart.getId().equals(part.getId())) {
+            // Cùng một phụ tùng
+            int diff = newQty - oldQty;
+            if (diff > 0) {
+                // Tăng số lượng sử dụng -> Trừ bớt kho
+                if (part.getQuantity() < diff) {
+                    throw new RuntimeException("Not enough stock available");
+                }
+                part.setQuantity(part.getQuantity() - diff);
+            } else if (diff < 0) {
+                // Giảm số lượng sử dụng -> Trả lại kho
+                part.setQuantity(part.getQuantity() + Math.abs(diff));
+            }
+            partRepository.save(part);
+        } else {
+            // Đổi sang phụ tùng khác hoàn toàn
+            if (oldPart != null) {
+                // Trả lại kho cho phụ tùng cũ
+                oldPart.setQuantity(oldPart.getQuantity() + oldQty);
+                partRepository.save(oldPart);
+            }
+            // Trừ kho đối với phụ tùng mới
+            if (part.getQuantity() < newQty) {
+                throw new RuntimeException("Not enough stock available");
+            }
+            part.setQuantity(part.getQuantity() - newQty);
+            partRepository.save(part);
+        }
+
         BigDecimal unitPrice = part.getSalePrice();
 
         BigDecimal totalPrice =
                 unitPrice.multiply(
                         BigDecimal.valueOf(
-                                request.getQuantity()));
+                                newQty));
 
         repairOrderPart.setRepairOrder(repairOrder);
         repairOrderPart.setPart(part);
-        repairOrderPart.setQuantity(request.getQuantity());
+        repairOrderPart.setQuantity(newQty);
         repairOrderPart.setUnitPrice(unitPrice);
         repairOrderPart.setTotalPrice(totalPrice);
 
@@ -131,11 +165,19 @@ public class RepairOrderPartService {
     // DELETE
     public void delete(Long id) {
 
-        if (!repairOrderPartRepository.existsById(id)) {
-            throw new RuntimeException("Record not found");
+        RepairOrderPart repairOrderPart =
+                repairOrderPartRepository.findById(id)
+                        .orElseThrow(() ->
+                                new RuntimeException("Record not found"));
+
+        // Hoàn kho toàn bộ số lượng phụ tùng đã dùng trước khi xóa
+        Part part = repairOrderPart.getPart();
+        if (part != null && repairOrderPart.getQuantity() != null) {
+            part.setQuantity(part.getQuantity() + repairOrderPart.getQuantity());
+            partRepository.save(part);
         }
 
-        repairOrderPartRepository.deleteById(id);
+        repairOrderPartRepository.delete(repairOrderPart);
     }
 
     private RepairOrderPartResponse mapToResponse(

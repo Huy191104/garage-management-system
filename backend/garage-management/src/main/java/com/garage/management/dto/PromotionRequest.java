@@ -26,4 +26,6 @@ public class PromotionRequest {
     private LocalDate endDate;
 
     private String status;
+
+    private String code;
 }
